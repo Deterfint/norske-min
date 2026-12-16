@@ -177,7 +177,7 @@ const LINES = {
 };
 const EXPR = { happy: ['rire', 'amoureux', 'gourmand', 'cool'], oops: ['surpris', 'choque'], tip: ['neutre', 'coquin'], cool: ['cool'], sleepy: ['dort'], sad: ['pleure'], love: ['amoureux'], thinking: ['reflechit'], neutral: ['neutre'] };
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const prefix = () => ({ sigrid: 'sigrid', bjorn: 'bjorn' }[S.meta.companion] || 'leif');
+const prefix = () => ({ sigrid: 'sigrid', bjorn: 'bjorn', astrid: 'astrid' }[S.meta.companion] || 'leif');
 const face = mood => `img/${prefix()}-${pick(EXPR[mood] || EXPR.neutral)}.png`;
 
 // ───────── Couleurs (palette choisie sur le Mac)
