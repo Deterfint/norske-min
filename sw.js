@@ -1,6 +1,6 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png'];
+const CACHE = 'norske-min-v2';
+const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

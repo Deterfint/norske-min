@@ -15,7 +15,7 @@ function readKey() {
 let KEY = readKey();
 
 // ───────── État local
-const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], synced: null });
+const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, synced: null });
 let S = Object.assign(empty(), JSON.parse(localStorage.getItem('nm.state') || '{}'));
 let OUT = JSON.parse(localStorage.getItem('nm.outbox') || '[]');
 let PREFS = Object.assign({ dir: 'toTarget', auto: true }, JSON.parse(localStorage.getItem('nm.prefs') || '{}'));
@@ -37,10 +37,12 @@ async function flush() {
   if (!OUT.length) return;
   const batch = OUT.slice();
   const now = new Date().toISOString();
-  await api('?on_conflict=owner,kind,id', {
+  const ups = batch.filter(x => !x.del), dels = batch.filter(x => x.del);
+  if (ups.length) await api('?on_conflict=owner,kind,id', {
     method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify(batch.map(x => ({ owner: KEY, kind: x.kind, id: x.id, data: x.data, updated_at: now })))
+    body: JSON.stringify(ups.map(x => ({ owner: KEY, kind: x.kind, id: x.id, data: x.data, updated_at: now })))
   });
+  for (const x of dels) await api(`?kind=eq.${x.kind}&id=eq.${encodeURIComponent(x.id)}`, { method: 'DELETE' });
   OUT = OUT.filter(x => !batch.includes(x));
   saveOut();
 }
@@ -57,10 +59,14 @@ async function sync(quiet) {
       else if (r.kind === 'card') n.prog[r.id] = r.data;
       else if (r.kind === 'meta') n.meta = r.data;
       else if (r.kind === 'event') n.events.push(r.data);
+      else if (r.kind === 'learn') n.learn[r.id] = r.data;
     }
     n.decks.sort((a, b) => a.order - b.order);
     // Réponses pas encore envoyées : elles restent prioritaires.
-    for (const x of OUT) if (x.kind === 'card') n.prog[x.id] = x.data;
+    for (const x of OUT) {
+      if (x.kind === 'card') n.prog[x.id] = x.data;
+      if (x.kind === 'learn') { if (x.del) delete n.learn[x.id]; else n.learn[x.id] = x.data; }
+    }
     n.voices = voices.map(v => v.id);
     n.synced = new Date().toISOString();
     S = n; voiceSet = new Set(S.voices); saveState();
@@ -69,7 +75,7 @@ async function sync(quiet) {
     syncMsg = navigator.onLine ? 'Synchro impossible (' + e.message + ')' : 'Hors ligne – les réponses seront envoyées plus tard';
   }
   syncing = false;
-  if (!quiet || !session) render();
+  if (!quiet || (!session && !learn)) render();
 }
 let flushTimer;
 function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => flush().catch(() => {}), 2500); }
@@ -292,6 +298,7 @@ function render() {
   const app = $('#app');
   if (!KEY) return app.innerHTML = setupView();
   if (view.name === 'session' && session) return renderSession();
+  if (view.name === 'learn' && learn) return renderLearn();
   if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d); }
   app.innerHTML = homeView();
 }
@@ -349,6 +356,7 @@ function homeView() {
       <div class="card stat"><b>${due}</b><span>à réviser</span></div>
       <div class="card stat"><b>${mastered}</b><span>maîtrisés / ${total}</span></div>
     </div>
+    ${resumeTile()}
     <button class="big-btn" ${S.decks.length ? '' : 'disabled'} onclick="start(null,'cards')">Réviser maintenant${due ? ` · ${Math.min(due, 20)} mots` : ''}</button>
     <h2>Mes listes</h2>
     ${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}
@@ -388,7 +396,7 @@ function deckView(d) {
     <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Listes</button></div>
     <h1>${esc(d.emoji)} ${esc(d.name)}</h1>
     <p class="muted small">${d.cards.length} mots · ${mastered} maîtrisés · ${due} à réviser</p>
-    <div class="modes">${MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start('${d.id}','${m.id}')">
+    <div class="modes">${learnTile(d.id)}${MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start('${d.id}','${m.id}')">
       <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('')}</div>
     <div class="seg">${dirs.map(([k, l]) => `<button class="${PREFS.dir === k ? 'on' : ''}" onclick="PREFS.dir='${k}';savePrefs();render()">${l}</button>`).join('')}</div>
     <h2>Sons hors ligne</h2>
@@ -572,7 +580,7 @@ function summary() {
 // ───────── Démarrage
 render();
 sync();
-setInterval(() => { if (!session) sync(); }, 120000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session) sync(); });
+setInterval(() => { if (!session && !learn) sync(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn) sync(); });
 window.addEventListener('online', () => sync(true));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

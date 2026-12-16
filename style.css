@@ -115,3 +115,14 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg);
   padding: 10px 16px; border-radius: 99px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90%; text-align: center; }
 .toast.on { opacity: .92; }
+
+/* Apprendre */
+.resume { display: block; width: 100%; text-align: left; margin-top: 14px; }
+.resume .play { width: 40px; height: 40px; border-radius: 50%; background: var(--c0); color: #fff; display: grid; place-items: center; font-size: 15px; flex: none; }
+.resume .name { font-weight: 700; font-size: 17px; }
+.resume .pct { font-weight: 800; color: var(--c0); }
+.track { height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; margin-top: 12px; }
+.row .track { margin-top: 0; }
+.track i { display: block; height: 100%; background: var(--c0); border-radius: 8px; transition: width .3s; }
+.mode.learn { grid-column: span 2; min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: var(--c0); }
+.learn-sub { text-align: center; margin-top: 6px; }
