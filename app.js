@@ -257,9 +257,10 @@ async function sayAll(texts) {
   const my = ++seqAll;
   for (const t of texts.filter(Boolean)) { if (my !== seqAll) return; await say(t); }
 }
-const voiceItems = deck => {
+// extras : la phrase d'exemple lente (dictée), téléchargée mais pas exigée pour le badge ✓.
+const voiceItems = (deck, extras = true) => {
   const out = [];
-  for (const c of deck.cards) { out.push([c.no, false], [c.no, true]); if (c.ex) out.push([c.ex, false], [c.ex, true]); }
+  for (const c of deck.cards) { out.push([c.no, false], [c.no, true]); if (c.ex) out.push([c.ex, false]); if (c.ex && extras) out.push([c.ex, true]); }
   return out;
 };
 async function cachedCount(deck) {
@@ -337,13 +338,23 @@ function homeView() {
   const msg = !S.decks.length ? 'Ingen lister ennå. Slå på synkronisering på Macen.'
     : done >= goal ? 'Dagens mål er nådd. Hjelmen av!'
     : due ? `${due} ord venter på deg.` : 'Alt er repetert. Bra jobba!';
-  const decks = S.decks.map(d => {
+  const deckBtn = d => {
     const n = dueCount(d), ready = d.cards.length && voiceItemsReady(d);
     return `<button class="card deck" onclick="go({name:'deck',id:'${d.id}'})">
       <span class="emoji">${esc(d.emoji) || '📘'}</span>
       <span class="grow"><div class="name">${esc(d.name)} ${ready ? '<span class="seal" title="Sons Google disponibles">✓</span>' : ''}</div>
       <div class="muted small">${d.cards.length} mots</div></span>
       ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
+  };
+  // Listes rangées dans des dossiers (comme sur le Mac) : un dossier repliable par nom.
+  const folders = [...new Set(S.decks.map(d => d.folder || '').filter(Boolean))];
+  const open = JSON.parse(localStorage.getItem('nm.openFolders') || '[]');
+  const decks = S.decks.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
+    const list = S.decks.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
+    return `<details class="folder" ${open.includes(f) ? 'open' : ''} ontoggle="toggleFolder(${esc(JSON.stringify(f))}, this.open)">
+      <summary class="card deck"><span class="emoji">📁</span><span class="grow"><div class="name">${esc(f)}</div>
+      <div class="muted small">${list.length} listes</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
+      <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
   }).join('');
   return `
     <div class="hero">
@@ -364,13 +375,18 @@ function homeView() {
       ${OUT.length ? `<br>${OUT.filter(x => x.kind === 'event').length} réponse(s) en attente d'envoi` : ''}
       <br><button onclick="sync()">Synchroniser</button></div>`;
 }
+function toggleFolder(f, isOpen) {
+  const open = new Set(JSON.parse(localStorage.getItem('nm.openFolders') || '[]'));
+  isOpen ? open.add(f) : open.delete(f);
+  localStorage.setItem('nm.openFolders', JSON.stringify([...open]));
+}
 const readyCache = {};
 function voiceItemsReady(d) {
   if (!voiceSet.size) return false;
   const k = d.id + ':' + voiceSet.size;
   if (k in readyCache) return readyCache[k];
   readyCache[k] = false;
-  Promise.all(voiceItems(d).map(([t, s]) => vkey(t, s))).then(keys => {
+  Promise.all(voiceItems(d, false).map(([t, s]) => vkey(t, s))).then(keys => {
     readyCache[k] = keys.every(x => voiceSet.has(x));
     if (readyCache[k] && view.name === 'home') render();
   });

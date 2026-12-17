@@ -127,3 +127,8 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .track i { display: block; height: 100%; background: var(--c0); border-radius: 8px; transition: width .3s; }
 .mode.learn { grid-column: span 2; min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: var(--c0); }
 .learn-sub { text-align: center; margin-top: 6px; }
+.folder > summary { list-style: none; cursor: pointer; }
+.folder > summary::-webkit-details-marker { display: none; }
+.folder > summary .chev { transition: transform .2s; }
+.folder[open] > summary .chev { transform: rotate(90deg); }
+.folder-body { padding-left: 18px; }
