@@ -152,16 +152,16 @@ function lev(a, b) {
   return prev[b.length];
 }
 const RANK = { exact: 4, accents: 3, article: 2, typo: 1, wrong: 0 };
-function check(input, expected) {
+function check(input, expected, whole) {
   const given = clean(input);
   if (!given) return 'wrong';
   let best = 'wrong';
-  for (const v of variants(expected)) {
+  for (const v of (whole ? [expected] : variants(expected))) {
     const e = clean(v); let r;
     if (given === e) r = 'exact';
     else if (fold(given) === fold(e)) r = 'accents';
     else if (fold(given) === fold(stripArticle(e)) || fold(stripArticle(given)) === fold(stripArticle(e))) r = 'article';
-    else if ([...e].length >= 5 && lev(fold(given), fold(e)) <= 1) r = 'typo';
+    else if ([...e].length >= 5 && lev(fold(given), fold(e)) <= (whole && [...e].length >= 25 ? 2 : 1)) r = 'typo';
     else r = 'wrong';
     if (RANK[r] > RANK[best]) best = r;
   }
@@ -259,7 +259,7 @@ async function sayAll(texts) {
 }
 const voiceItems = deck => {
   const out = [];
-  for (const c of deck.cards) { out.push([c.no, false], [c.no, true]); if (c.ex) out.push([c.ex, false]); }
+  for (const c of deck.cards) { out.push([c.no, false], [c.no, true]); if (c.ex) out.push([c.ex, false], [c.ex, true]); }
   return out;
 };
 async function cachedCount(deck) {
@@ -444,6 +444,9 @@ const promptOf = it => it.rev ? it.card.no : it.card.fr;
 const answerOf = it => it.rev ? it.card.fr : it.card.no;
 const promptLang = it => it.rev ? NO : FR;
 const answerLang = it => it.rev ? FR : NO;
+// Dictée : la phrase d'exemple quand il y en a une, sinon le mot.
+const dictation = it => (it.card.ex || '').trim() || it.card.no;
+const dictSentence = it => session.mode === 'listening' && !!(it.card.ex || '').trim();
 function prepare() {
   session.state = {};
   const it = item(); if (!it) return;
@@ -452,7 +455,7 @@ function prepare() {
     const all = [...new Set((answerLang(it) === NO ? S.decks.flatMap(d => d.cards.map(c => c.no)) : S.decks.flatMap(d => d.cards.map(c => c.fr))))].filter(x => x !== ans);
     session.state.options = [...all.sort(() => Math.random() - .5).slice(0, 3), ans].sort(() => Math.random() - .5);
   }
-  if (session.mode === 'listening') setTimeout(() => say(it.card.no), 250);
+  if (session.mode === 'listening') setTimeout(() => say(dictation(it)), 250);
   else if (PREFS.auto && promptLang(it) === NO) setTimeout(() => say(promptOf(it)), 250);
 }
 function grade(g) {
@@ -513,10 +516,10 @@ function body(it) {
     return promptCard(it, false) + `<div class="options">${opts}</div>` + (st.chosen != null ? feedback(it, st.chosen === ans, ans) + cont() : '');
   }
   // Écrire / dictée
-  const listening = s.mode === 'listening', expected = listening ? it.card.no : answerOf(it);
+  const listening = s.mode === 'listening', expected = listening ? dictation(it) : answerOf(it), sentence = dictSentence(it);
   const top = listening
-    ? `<div class="card prompt"><div class="listen"><button onclick="say(${esc(JSON.stringify(it.card.no))})">🔊</button><button class="slow" onclick="say(${esc(JSON.stringify(it.card.no))}, true)">🐢</button></div>
-       <div class="muted">Écris ce que tu entends</div>${st.result ? `<div class="answer">${esc(it.card.no)}</div><div class="exfr">${esc(it.card.fr)}</div>` : ''}</div>`
+    ? `<div class="card prompt"><div class="listen"><button onclick="say(${esc(JSON.stringify(expected))})">🔊</button><button class="slow" onclick="say(${esc(JSON.stringify(expected))}, true)">🐢</button></div>
+       <div class="muted">${sentence ? 'Écris la phrase que tu entends' : 'Écris ce que tu entends'}</div>${st.result ? `<div class="answer${sentence ? ' sentence' : ''}">${esc(expected)}</div>${sentence ? `${it.card.exFr ? `<div class="exfr">${esc(it.card.exFr)}</div>` : ''}<div class="exfr"><b>${esc(it.card.no)}</b> · ${esc(it.card.fr)}</div>` : `<div class="exfr">${esc(it.card.fr)}</div>`}` : ''}</div>`
     : promptCard(it, false);
   const cls = !st.result ? '' : st.result === 'exact' ? 'good' : st.result === 'wrong' ? 'bad' : 'near';
   let h = top + `<input id="answer" class="field ${cls}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -553,12 +556,12 @@ function submitTyped(giveUp) {
   const it = item(), st = session.state, f = $('#answer');
   st.typed = f ? f.value : '';
   if (!giveUp && !st.typed.trim()) return;
-  const expected = session.mode === 'listening' ? it.card.no : answerOf(it);
+  const expected = session.mode === 'listening' ? dictation(it) : answerOf(it);
   st.giveUp = !!giveUp;
-  st.result = giveUp ? 'wrong' : check(st.typed, expected);
+  st.result = giveUp ? 'wrong' : check(st.typed, expected, dictSentence(it));
   grade(GRADE_OF[st.result]);
   renderSession();
-  sayAll([session.mode === 'typing' && answerLang(it) === NO ? expected : '', PREFS.auto ? it.card.ex : '']);
+  sayAll([session.mode === 'typing' && answerLang(it) === NO ? expected : '', PREFS.auto && !dictSentence(it) ? it.card.ex : '']);
 }
 function amend() {
   const it = item(), s = session;

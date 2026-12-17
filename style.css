@@ -79,6 +79,7 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .prompt .lang { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 .prompt .word { font-size: 32px; font-weight: 800; line-height: 1.2; word-wrap: break-word; }
 .prompt .answer { font-size: 28px; font-weight: 800; color: var(--c2); margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.prompt .answer.sentence { font-size: 21px; line-height: 1.35; }
 .prompt .ex { font-size: 16px; margin-top: 12px; }
 .prompt .exfr { font-size: 14px; color: var(--muted); margin-top: 3px; }
 .spk { font-size: 22px; padding: 4px 8px; vertical-align: middle; }
