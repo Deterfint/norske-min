@@ -158,7 +158,8 @@ function check(input, expected, whole) {
   let best = 'wrong';
   for (const v of (whole ? [expected] : variants(expected))) {
     const e = clean(v); let r;
-    if (given === e) r = 'exact';
+    // Dictée d'une phrase : les majuscules ne s'entendent pas, elles ne comptent pas.
+    if (given === e || (whole && given.toLowerCase() === e.toLowerCase())) r = 'exact';
     else if (fold(given) === fold(e)) r = 'accents';
     else if (fold(given) === fold(stripArticle(e)) || fold(stripArticle(given)) === fold(stripArticle(e))) r = 'article';
     else if ([...e].length >= 5 && lev(fold(given), fold(e)) <= (whole && [...e].length >= 25 ? 2 : 1)) r = 'typo';
@@ -493,9 +494,11 @@ function react(g, second) {
 function next() { stopVoice(); session.i++; prepare(); renderSession(); window.scrollTo(0, 0); }
 function closeSession() { const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'home' }); sync(true); }
 const GCOL = { 1: 'var(--red)', 2: 'var(--orange)', 3: 'var(--yellow)', 4: 'var(--green)' };
+// Cartes : on se note sur 4 niveaux. Ailleurs, une réponse juste est verte.
+const barColor = g => GCOL[g === 3 && session.mode !== 'cards' ? 4 : g];
 function renderSession() {
   const s = session, it = item(), n = Math.max(s.queue.length, s.grades.length, 1);
-  const bar = Array.from({ length: n }, (_, i) => `<i style="${i < s.grades.length ? 'background:' + GCOL[s.grades[i]] : ''}"></i>`).join('');
+  const bar = Array.from({ length: n }, (_, i) => `<i style="${i < s.grades.length ? 'background:' + barColor(s.grades[i]) : ''}"></i>`).join('');
   const head = `<div class="row"><button class="close" onclick="closeSession()">✕</button><div class="bar">${bar}</div>
     <span class="muted small">${Math.min(s.i + 1, s.queue.length)}/${s.queue.length}</span></div>`;
   const reaction = s.mood && s.mode === 'cards' ? `<div class="reaction"><img src="${s.face}" alt=""><b>${esc(s.excl)}</b></div>` : '<div class="reaction"></div>';
