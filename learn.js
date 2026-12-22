@@ -98,7 +98,6 @@ function learnTile(key) {
 // ───────── Séance
 let learn = null;
 function openLearn(key) {
-  audioCtx();
   const lookup = learnLookup(key), ids = Object.keys(lookup);
   if (!ids.length) return toast('Aucun mot dans cette liste');
   let p = S.learn[key] && !lpFinished(S.learn[key]) ? JSON.parse(JSON.stringify(S.learn[key])) : null;
@@ -122,7 +121,6 @@ function showLearnQuestion() {
       if (pool.length < 4) pool = [...new Set(S.decks.flatMap(d => d.cards.map(c => rev ? c.fr : c.no)))];
       L.st.options = shuffle([...shuffle(pool.filter(x => x !== ans)).slice(0, 3), ans]);
     }
-    if (PREFS.auto && rev) setTimeout(() => say(card.no), 250);
   } else L.q = null;
   renderLearn(); window.scrollTo(0, 0);
 }
@@ -157,11 +155,9 @@ function learnPick(i) {
   const q = lq(), o = learn.st.options[i], ok = o === lAnswer(q);
   learn.st.chosen = o;
   learnCommit(ok, ok ? 3 : 1, false);
-  sayAll([q.rev ? '' : q.card.no, PREFS.auto ? q.card.ex : '']);
 }
 function learnReveal() {
   const q = lq(); learn.st.revealed = true; renderLearn();
-  sayAll([q.rev ? '' : q.card.no, PREFS.auto ? q.card.ex : '']);
 }
 function learnCheck(giveUp) {
   const q = lq(), st = learn.st, f = $('#answer');
@@ -170,7 +166,6 @@ function learnCheck(giveUp) {
   st.giveUp = !!giveUp;
   st.result = giveUp ? 'wrong' : check(st.typed, lAnswer(q));
   learnCommit(st.result !== 'wrong', GRADE_OF[st.result], false);
-  sayAll([q.rev ? '' : q.card.no, PREFS.auto ? q.card.ex : '']);
 }
 function learnAmend() {
   const L = learn, q = L.q;
@@ -213,9 +208,9 @@ function learnCard(q, withAnswer) {
   return h + '</div>';
 }
 function learnFeedback(ok, q, note) {
-  const L = learn;
+  const L = learn, spk = q.rev ? '' : ' ' + speakBtn(lAnswer(q));
   return `<div class="bubble"><img src="${L.face}" alt=""><div class="txt"><b>${esc(L.excl)}</b>${note ? `<span class="note">${esc(note)}</span><br>` : ''}
-    ${ok ? `« ${esc(lAnswer(q))} » – det er riktig.` : `Husk: « ${esc(lAnswer(q))} ». Ordet kommer igjen litt senere.`}</div></div>`;
+    ${ok ? `« ${esc(lAnswer(q))} »${spk} – det er riktig.` : `Husk: « ${esc(lAnswer(q))} »${spk}. Ordet kommer igjen litt senere.`}</div></div>`;
 }
 function learnBody(q) {
   const st = learn.st, ans = lAnswer(q);

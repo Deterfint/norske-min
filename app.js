@@ -18,7 +18,7 @@ let KEY = readKey();
 const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, synced: null });
 let S = Object.assign(empty(), JSON.parse(localStorage.getItem('nm.state') || '{}'));
 let OUT = JSON.parse(localStorage.getItem('nm.outbox') || '[]');
-let PREFS = Object.assign({ dir: 'toTarget', auto: true }, JSON.parse(localStorage.getItem('nm.prefs') || '{}'));
+let PREFS = Object.assign({ dir: 'toTarget' }, JSON.parse(localStorage.getItem('nm.prefs') || '{}'));
 let voiceSet = new Set(S.voices);
 const saveState = () => localStorage.setItem('nm.state', JSON.stringify(S));
 const saveOut = () => localStorage.setItem('nm.outbox', JSON.stringify(OUT));
@@ -31,6 +31,15 @@ async function api(q, o = {}) {
   if (!r.ok) throw new Error('erreur ' + r.status);
   const t = await r.text();
   return t ? JSON.parse(t) : null;
+}
+// Le serveur limite chaque réponse à 1000 lignes : on lit page par page jusqu'à la fin.
+async function apiAll(q) {
+  const out = [];
+  for (;;) {
+    const rows = await api(q + '&order=kind,id&limit=1000&offset=' + out.length);
+    if (!rows || !rows.length) return out;
+    out.push(...rows);
+  }
 }
 let syncing = false, syncMsg = '';
 async function flush() {
@@ -51,8 +60,8 @@ async function sync(quiet) {
   syncing = true;
   try {
     await flush();
-    const rows = await api('?select=kind,id,data&kind=neq.voice');
-    const voices = await api('?select=id&kind=eq.voice');
+    const rows = await apiAll('?select=kind,id,data&kind=neq.voice');
+    const voices = await apiAll('?select=id&kind=eq.voice');
     const n = empty();
     for (const r of rows) {
       if (r.kind === 'deck') n.decks.push({ id: r.id, ...r.data });
@@ -192,13 +201,16 @@ function applyTheme() {
 }
 
 // ───────── Voix : sons Google préparés sur le Mac, sinon voix norvégienne de l'iPhone
-let ctx;
-function audioCtx() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
-  return ctx;
-}
-document.addEventListener('pointerdown', () => audioCtx(), { once: false, passive: true });
+// Un vrai lecteur <audio> : contrairement à Web Audio, il s'entend même en mode silence.
+if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch (e) {}
+const player = new Audio();
+player.setAttribute('playsinline', '');
+const SILENCE = (() => {   // 50 ms de silence (WAV 8 bits, 8 kHz)
+  const n = 400, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
+})();
 async function vkey(text, slow) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((slow ? 1 : 0) + '|' + text));
   return [...new Uint8Array(d).slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -214,29 +226,27 @@ async function voiceBytes(k) {
   await cache.put('voix/' + k, new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } }));
   return bytes.buffer;
 }
-let current, seqAll = 0;
+let current, soundURL;
+// Le son ne part que d'un toucher sur 🔊 ou 🐢, jamais tout seul.
 async function say(text, slow = false) {
   if (!text) return;
-  stopPlayback();
+  stopVoice();
   const token = current = {};
+  // Lancé pendant le toucher : iOS autorise ensuite ce lecteur à jouer le son, une fois chargé.
+  player.src = SILENCE; player.play().catch(() => {});
+  let buf = null, rate = 1;
   try {
-    let k = await vkey(text, slow), rate = 1;
+    let k = await vkey(text, slow);
     if (!voiceSet.has(k) && slow) { k = await vkey(text, false); rate = 0.8; }
-    if (voiceSet.has(k)) {
-      const buf = await voiceBytes(k);
-      if (buf && token === current) {
-        const c = audioCtx();
-        const audio = await c.decodeAudioData(buf.slice(0));
-        if (token !== current) return;
-        const src = c.createBufferSource();
-        src.buffer = audio; src.playbackRate.value = rate; src.connect(c.destination); src.start();
-        token.src = src;
-        return new Promise(res => { src.onended = res; });
-      }
-    }
-  } catch (e) { /* hors ligne et pas en cache : voix de l'iPhone */ }
+    if (voiceSet.has(k)) buf = await voiceBytes(k);
+  } catch (e) { /* hors ligne et pas téléchargé : voix de l'iPhone */ }
   if (token !== current) return;
-  return appleSay(text, slow);
+  if (!buf) { player.pause(); return appleSay(text, slow); }
+  if (soundURL) URL.revokeObjectURL(soundURL);
+  player.src = soundURL = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
+  player.playbackRate = rate;
+  try { await player.play(); }
+  catch (e) { if (token === current) toast('Son bloqué : touche encore 🔊'); }
 }
 function appleSay(text, slow) {
   return new Promise(res => {
@@ -248,16 +258,7 @@ function appleSay(text, slow) {
     speechSynthesis.speak(u);
   });
 }
-function stopVoice() { seqAll++; stopPlayback(); }
-function stopPlayback() {
-  if (current && current.src) try { current.src.stop(); } catch (e) {}
-  current = null;
-  speechSynthesis.cancel();
-}
-async function sayAll(texts) {
-  const my = ++seqAll;
-  for (const t of texts.filter(Boolean)) { if (my !== seqAll) return; await say(t); }
-}
+function stopVoice() { current = null; player.pause(); speechSynthesis.cancel(); }
 // extras : la phrase d'exemple lente (dictée), téléchargée mais pas exigée pour le badge ✓.
 const voiceItems = (deck, extras = true) => {
   const out = [];
@@ -440,7 +441,6 @@ async function getVoices(id) {
 
 // ───────── Séance
 function start(deckId, mode) {
-  audioCtx();
   const decks = deckId ? S.decks.filter(d => d.id === deckId) : S.decks;
   let picked = decks.flatMap(d => d.cards.filter(c => isDue(prog(c.id))).map(c => ({ d, c })))
     .sort((a, b) => new Date(prog(a.c.id).due || 0) - new Date(prog(b.c.id).due || 0));
@@ -472,8 +472,6 @@ function prepare() {
     const all = [...new Set((answerLang(it) === NO ? S.decks.flatMap(d => d.cards.map(c => c.no)) : S.decks.flatMap(d => d.cards.map(c => c.fr))))].filter(x => x !== ans);
     session.state.options = [...all.sort(() => Math.random() - .5).slice(0, 3), ans].sort(() => Math.random() - .5);
   }
-  if (session.mode === 'listening') setTimeout(() => say(dictation(it)), 250);
-  else if (PREFS.auto && promptLang(it) === NO) setTimeout(() => say(promptOf(it)), 250);
 }
 function grade(g) {
   const it = item();
@@ -554,22 +552,18 @@ function body(it) {
 const cont = () => `<div class="actions"><button class="primary" onclick="next()">Continuer</button></div>`;
 function feedback(it, ok, expected, note) {
   const s = session;
-  const lines = ok ? `« ${esc(expected)} » – det er riktig.`
-    : `Husk: « ${esc(promptOf(it))} » → « ${esc(expected)} ».<br><span class="muted small">${s.retried.has(it.card.id) && s.queue.slice(s.i + 1).some(x => x.card.id === it.card.id) ? 'Dette ordet kommer igjen på slutten.' : 'Vi ser det igjen snart.'}</span>`;
+  const spk = s.mode !== 'listening' && answerLang(it) === NO ? ' ' + speakBtn(expected) : '';
+  const lines = ok ? `« ${esc(expected)} »${spk} – det er riktig.`
+    : `Husk: « ${esc(promptOf(it))} » → « ${esc(expected)} »${spk}.<br><span class="muted small">${s.retried.has(it.card.id) && s.queue.slice(s.i + 1).some(x => x.card.id === it.card.id) ? 'Dette ordet kommer igjen på slutten.' : 'Vi ser det igjen snart.'}</span>`;
   return `<div class="bubble"><img src="${s.face}" alt=""><div class="txt"><b>${esc(s.excl)}</b>${note ? `<span class="note">${esc(note)}</span><br>` : ''}${lines}</div></div>`;
 }
 function reveal() {
-  const it = item(); session.state.revealed = true; renderSession();
-  const parts = [];
-  if (answerLang(it) === NO) parts.push(answerOf(it));
-  if (PREFS.auto) parts.push(it.card.ex);
-  sayAll(parts);
+  session.state.revealed = true; renderSession();
 }
 function gradeCard(g) { grade(g); next(); }
 function choose(i) {
   const it = item(), st = session.state, o = st.options[i], ok = o === answerOf(it);
   st.chosen = o; grade(ok ? 3 : 1); renderSession();
-  sayAll([answerLang(it) === NO ? answerOf(it) : '', PREFS.auto ? it.card.ex : '']);
 }
 function submitTyped(giveUp) {
   const it = item(), st = session.state, f = $('#answer');
@@ -580,7 +574,6 @@ function submitTyped(giveUp) {
   st.result = giveUp ? 'wrong' : check(st.typed, expected, dictSentence(it));
   grade(GRADE_OF[st.result]);
   renderSession();
-  sayAll([session.mode === 'typing' && answerLang(it) === NO ? expected : '', PREFS.auto && !dictSentence(it) ? it.card.ex : '']);
 }
 function amend() {
   const it = item(), s = session;
