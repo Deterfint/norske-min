@@ -84,7 +84,7 @@ async function sync(quiet) {
     syncMsg = navigator.onLine ? 'Synchro impossible (' + e.message + ')' : 'Hors ligne – les réponses seront envoyées plus tard';
   }
   syncing = false;
-  if (!quiet || (!session && !learn)) render();
+  if (!quiet || (!session && !learn && !game)) render();
 }
 let flushTimer;
 function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => flush().catch(() => {}), 2500); }
@@ -302,6 +302,8 @@ function render() {
   if (!KEY) return app.innerHTML = setupView();
   if (view.name === 'session' && session) return renderSession();
   if (view.name === 'learn' && learn) return renderLearn();
+  if (view.name === 'game' && game) return renderGame();
+  if (view.name === 'games') return app.innerHTML = gamesView();
   if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d); }
   app.innerHTML = homeView();
 }
@@ -371,6 +373,7 @@ function homeView() {
     </div>
     ${resumeTile()}
     <button class="big-btn" ${S.decks.length ? '' : 'disabled'} onclick="start(null,'cards')">Réviser maintenant${due ? ` · ${Math.min(due, 20)} mots` : ''}</button>
+    ${S.decks.length ? `<div class="home-games">${gamesTile('')}</div>` : ''}
     <h2>Mes listes</h2>
     ${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
@@ -396,8 +399,8 @@ function voiceItemsReady(d) {
 }
 
 const MODES = [
-  { id: 'cards', title: 'Cartes', sub: 'Retourne et évalue-toi', icon: '🃏', color: 'var(--c2)' },
   { id: 'choice', title: 'QCM', sub: '4 propositions', icon: '☑️', color: 'color-mix(in srgb, var(--c2) 60%, var(--c0))' },
+  { id: 'cards', title: 'Cartes', sub: 'Retourne et évalue-toi', icon: '🃏', color: 'var(--c2)' },
   { id: 'typing', title: 'Écrire', sub: 'Tape la traduction', icon: '⌨️', color: 'var(--c1)' },
   { id: 'listening', title: 'Dictée', sub: 'Écoute et écris', icon: '👂', color: 'color-mix(in srgb, var(--c0) 50%, var(--c1))' },
 ];
@@ -415,7 +418,7 @@ function deckView(d) {
     <h1>${esc(d.emoji)} ${esc(d.name)}</h1>
     <p class="muted small">${d.cards.length} mots · ${mastered} maîtrisés · ${due} à réviser</p>
     <div class="modes">${learnTile(d.id)}${MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start('${d.id}','${m.id}')">
-      <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('')}</div>
+      <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('')}${gamesTile(d.id)}</div>
     <div class="seg">${dirs.map(([k, l]) => `<button class="${PREFS.dir === k ? 'on' : ''}" onclick="PREFS.dir='${k}';savePrefs();render()">${l}</button>`).join('')}</div>
     <h2>Sons hors ligne</h2>
     <div class="card row"><div class="grow small" id="vstat">…</div><button class="ghost" id="vbtn" onclick="getVoices('${d.id}')">Télécharger</button></div>
@@ -595,7 +598,7 @@ function summary() {
 // ───────── Démarrage
 render();
 sync();
-setInterval(() => { if (!session && !learn) sync(); }, 120000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn) sync(); });
+setInterval(() => { if (!session && !learn && !game) sync(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn && !game) sync(); });
 window.addEventListener('online', () => sync(true));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
