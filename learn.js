@@ -145,6 +145,7 @@ function learnCommit(ok, g, advance) {
   L.before = JSON.parse(JSON.stringify(L.p));
   learnReact(ok);
   lpAnswer(L.p, ok);
+  countActivity(L, L.key === 'all' ? '' : L.key);
   record(q.card, q.deck, g, false);
   persistLearn();
   if (advance) learnNext(); else renderLearn();

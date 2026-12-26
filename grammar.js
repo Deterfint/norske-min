@@ -135,6 +135,7 @@ function finishGram(ok) {
   g.checked = ok; g.results.push(ok);
   g.face = face(g.giveUp ? 'thinking' : ok ? 'happy' : again ? 'sad' : 'oops');
   g.excl = g.giveUp ? 'Hmm… la oss tenke sammen.' : pick(ok ? LINES.happy : LINES.oops);
+  countActivity(g, '');
   recordGram(gramKey(e.id, g.level.id), ok);
   g.willRetry = !ok && !again;
   if (g.willRetry) { g.retried.add(e.id); g.queue.push(e); }

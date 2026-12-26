@@ -309,6 +309,7 @@ function render() {
   if (view.name === 'gram' && gram) return renderGram();
   if (view.name === 'grammar') return app.innerHTML = grammarView();
   if (view.name === 'lesson') { const l = lessonOf(view.id); if (l) return app.innerHTML = lessonView(l), afterDeck(gramVoices(l)); }
+  if (view.name === 'vocab') return app.innerHTML = vocabView();
   if (view.name === 'games') return app.innerHTML = gamesView();
   if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d); }
   app.innerHTML = homeView();
@@ -333,39 +334,49 @@ function useLink() {
 }
 
 function ringSVG(done, goal) {
-  const r = 27, c = 2 * Math.PI * r, f = Math.min(1, goal ? done / goal : 0);
-  return `<svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="8"/>
-    ${f > 0 ? `<circle cx="32" cy="32" r="${r}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 32 32)"/>` : ''}
-    <text x="32" y="37" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">${done}</text></svg>`;
+  const r = 29, c = 2 * Math.PI * r, f = Math.min(1, goal ? done / goal : 0), size = done > 999 ? 19 : done > 99 ? 24 : 30;
+  return `<svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="5"/>
+    ${f > 0 ? `<circle cx="32" cy="32" r="${r}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 32 32)"/>` : ''}
+    <text x="32" y="${32 + size * .36}" text-anchor="middle" fill="#fff" font-size="${size}" font-weight="800">${done}</text></svg>`;
 }
 const dueCount = d => d.cards.filter(c => isDue(prog(c.id))).length;
 const greeting = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen!' : h < 18 ? 'Hei!' : 'God kveld!'; };
 function homeView() {
   const done = todayDone(), goal = S.meta.goal || 20, due = S.decks.reduce((a, d) => a + dueCount(d), 0);
-  const total = S.decks.reduce((a, d) => a + d.cards.length, 0);
-  const mastered = S.decks.reduce((a, d) => a + d.cards.filter(c => prog(c.id).box >= 5).length, 0);
   const mood = done >= goal ? 'cool' : done > 0 ? 'happy' : 'tip';
   const msg = !S.decks.length ? 'Ingen lister ennå. Slå på synkronisering på Macen.'
     : done >= goal ? 'Dagens mål er nådd. Hjelmen av!'
     : due ? `${due} ord venter på deg.` : 'Alt er repetert. Bra jobba!';
   const deckBtn = d => {
-    const n = dueCount(d), ready = d.cards.length && voiceItemsReady(d);
+    const n = dueCount(d);
     return `<button class="card deck" onclick="go({name:'deck',id:'${d.id}'})">
       <span class="emoji">${esc(d.emoji) || '📘'}</span>
-      <span class="grow"><div class="name">${esc(d.name)} ${ready ? '<span class="seal" title="Sons Google disponibles">✓</span>' : ''}</div>
+      <span class="grow"><div class="name">${esc(d.name)} ${seal(d)}</div>
       <div class="muted small">${d.cards.length} mots</div></span>
       ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
   };
-  // Listes rangées dans des dossiers (comme sur le Mac) : un dossier repliable par nom.
-  const folders = [...new Set(S.decks.map(d => d.folder || '').filter(Boolean))];
+  // Les 5 listes travaillées le plus récemment, avec leurs chiffres.
+  const recentBtn = ({ d, st }) => {
+    const n = dueCount(d);
+    return `<button class="card recent" onclick="go({name:'deck',id:'${d.id}'})">
+      <div class="deck-top"><span class="emoji">${esc(d.emoji) || '📘'}</span><span class="grow name">${esc(d.name)} ${seal(d)}</span>
+        ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></div>
+      ${deckGauges(st, d.cards.length)}</button>`;
+  };
+  const recent = S.decks.map(d => ({ d, st: deckStats(d) })).filter(x => x.st.last).sort((a, b) => b.st.last - a.st.last).slice(0, 5);
+  const shown = new Set(recent.map(x => x.d.id)), rest = S.decks.filter(d => !shown.has(d.id));
+  const all = showAll || !recent.length;
+  // Les autres, rangées dans leurs dossiers (comme sur le Mac) : un dossier repliable par nom.
+  const folders = [...new Set(rest.map(d => d.folder || '').filter(Boolean))];
   const open = JSON.parse(localStorage.getItem('nm.openFolders') || '[]');
-  const decks = S.decks.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
-    const list = S.decks.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
+  const decks = !all ? '' : rest.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
+    const list = rest.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
     return `<details class="folder" ${open.includes(f) ? 'open' : ''} ontoggle="toggleFolder(${esc(JSON.stringify(f))}, this.open)">
       <summary class="card deck"><span class="emoji">📁</span><span class="grow"><div class="name">${esc(f)}</div>
-      <div class="muted small">${list.length} listes</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
+      <div class="muted small">${list.length} liste${list.length > 1 ? 's' : ''}</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
       <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
   }).join('');
+  const waiting = OUT.filter(x => x.kind === 'event' && x.data.reviewed).length, acts = todayActs();
   return `
     <div class="hero">
       <img src="${face(mood)}" alt="">
@@ -374,17 +385,65 @@ function homeView() {
     </div>
     <div class="stats">
       <div class="card stat"><b>${S.meta.streak || 0}</b><span>jours de suite</span></div>
-      <div class="card stat"><b>${due}</b><span>à réviser</span></div>
-      <div class="card stat"><b>${mastered}</b><span>maîtrisés / ${total}</span></div>
+      <div class="card stat"><b>${rateOf(S.decks.flatMap(d => d.cards))} %</b><span>de réussite</span></div>
+      <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''} du jour</span></div>
     </div>
     ${resumeTile()}
-    <button class="big-btn" ${S.decks.length ? '' : 'disabled'} onclick="start(null,'cards')">Réviser maintenant${due ? ` · ${Math.min(due, 20)} mots` : ''}</button>
-    <div class="home-games">${S.decks.length ? gamesTile('') : ''}${grammarTile()}</div>
-    <h2>Mes listes</h2>
-    ${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}
+    <div class="home-games">${S.decks.length ? vocabTile(due) + gamesTile('') : ''}${grammarTile()}</div>
+    ${recent.length ? `<h2>Dernières listes travaillées</h2>${recent.map(recentBtn).join('')}` : ''}
+    ${recent.length && rest.length ? `<button class="ghost see-all" onclick="showAll=!showAll;render()">${all ? 'Voir moins' : `Voir tout (${rest.length} autres listes)`}</button>` : ''}
+    ${all ? `<h2>${recent.length ? 'Autres listes' : 'Mes listes'}</h2>${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}` : ''}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
-      ${OUT.length ? `<br>${OUT.filter(x => x.kind === 'event').length} réponse(s) en attente d'envoi` : ''}
+      ${waiting ? `<br>${waiting} réponse(s) en attente d'envoi` : ''}
       <br><button onclick="sync()">Synchroniser</button></div>`;
+}
+let showAll = false;
+// Jauges d'une liste : 5 fois travaillée = pleine ; tous les mots vus = pleine ; 100 % de réussite = pleine.
+const FULL_TIMES = 5;
+const rateColor = r => r >= 80 ? 'var(--green)' : r >= 60 ? 'var(--yellow)' : 'var(--orange)';
+function deckGauges(st, total) {
+  const g = [
+    { f: Math.min(1, st.times / FULL_TIMES), v: `${st.times}×`, l: 'travaillée', c: 'var(--c1)' },
+    { f: total ? st.words / total : 0, v: `${st.words}/${total}`, l: 'mots vus', c: 'var(--c2)' },
+    { f: st.rate / 100, v: `${st.rate} %`, l: 'réussite', c: rateColor(st.rate) }];
+  const C = 2 * Math.PI * 27;
+  return `<div class="g-rings">${g.map(x => `<span><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="bg"/>${x.f ? `<circle cx="32" cy="32" r="27" stroke="${x.c}" stroke-dasharray="${C * x.f} ${C}" transform="rotate(-90 32 32)"/>` : ''}<text x="32" y="${x.v.length > 3 ? 36.5 : 37.5}" font-size="${x.v.length > 5 ? 12 : x.v.length > 3 ? 13.5 : 16}">${x.v}</text></svg>${x.l}</span>`).join('')}</div>`;
+}
+const seal = d => d.cards.length && voiceItemsReady(d) ? '<span class="seal" title="Sons Google disponibles">✓</span>' : '';
+const rateOf = cards => { const [ok, n] = cards.reduce(([a, b], c) => { const p = prog(c.id); return [a + p.correct, b + p.reviews]; }, [0, 0]); return n ? Math.round(100 * Math.min(ok, n) / n) : 0; };
+// Activités (séance, jeu, exercice de grammaire) : le total vient du Mac, plus celles qu'il n'a pas encore lues.
+const newActs = () => [...S.events, ...OUT.filter(x => x.kind === 'event').map(x => x.data)].filter(e => e.act);
+const todayActs = () => (S.meta.day === dayKey() ? S.meta.acts || 0 : 0) + newActs().filter(e => e.day === dayKey()).length;
+function deckStats(d) {
+  const seen = d.cards.map(c => prog(c.id)).filter(p => p.reviews);
+  return { last: Math.max(0, ...seen.map(p => +new Date(p.last || 0))), words: seen.length, rate: rateOf(d.cards),
+    times: Math.max(seen.length ? 1 : 0, ((S.meta.times || {})[d.id] || 0) + newActs().filter(e => e.deck === d.id).length) };
+}
+// Compte l'activité en cours, à la première réponse seulement.
+function countActivity(a, deckId) {
+  if (a.counted) return;
+  a.counted = true;
+  OUT.push({ kind: 'event', id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now(), data: { deck: deckId || '', day: dayKey(), reviewed: 0, correct: 0, act: 1 } });
+  saveOut(); flushSoon();
+}
+
+// ───────── Vocabulaire : les mots à réviser, toutes listes confondues
+function vocabTile(due) {
+  return `<button class="mode learn" onclick="go({name:'vocab'})"><i>📚</i>
+    <div><b>Vocabulaire</b><br><span>${due ? `${due} mots à réviser` : 'Tout est révisé'}</span></div></button>`;
+}
+const DIRS = [['toTarget', 'FR → NO'], ['toNative', 'NO → FR'], ['mixed', 'Mélangé']];
+const modeTiles = id => MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start(${id ? `'${id}'` : 'null'},'${m.id}')">
+      <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('');
+const dirSeg = () => `<div class="seg">${DIRS.map(([k, l]) => `<button class="${PREFS.dir === k ? 'on' : ''}" onclick="PREFS.dir='${k}';savePrefs();render()">${l}</button>`).join('')}</div>`;
+function vocabView() {
+  const due = S.decks.reduce((a, d) => a + dueCount(d), 0);
+  return `
+    <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Accueil</button></div>
+    <h1>Vocabulaire</h1>
+    <p class="muted small">Toutes les listes · ${due} mots à réviser · séries de 20 mots</p>
+    <div class="modes">${learnTile('all')}${modeTiles('')}</div>
+    ${dirSeg()}`;
 }
 function toggleFolder(f, isOpen) {
   const open = new Set(JSON.parse(localStorage.getItem('nm.openFolders') || '[]'));
@@ -412,7 +471,6 @@ const MODES = [
 ];
 function deckView(d) {
   const due = dueCount(d), mastered = d.cards.filter(c => prog(c.id).box >= 5).length;
-  const dirs = [['toTarget', 'FR → NO'], ['toNative', 'NO → FR'], ['mixed', 'Mélangé']];
   const words = d.cards.map(c => {
     const p = prog(c.id), filled = p.reviews ? Math.max(0, Math.min(4, p.box >= 5 ? 4 : p.box)) : 0;
     return `<div class="w"><button class="spk" onclick="say(${esc(JSON.stringify(c.no))})">🔊</button>
@@ -423,9 +481,8 @@ function deckView(d) {
     <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Listes</button></div>
     <h1>${esc(d.emoji)} ${esc(d.name)}</h1>
     <p class="muted small">${d.cards.length} mots · ${mastered} maîtrisés · ${due} à réviser</p>
-    <div class="modes">${learnTile(d.id)}${MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start('${d.id}','${m.id}')">
-      <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('')}${gamesTile(d.id)}</div>
-    <div class="seg">${dirs.map(([k, l]) => `<button class="${PREFS.dir === k ? 'on' : ''}" onclick="PREFS.dir='${k}';savePrefs();render()">${l}</button>`).join('')}</div>
+    <div class="modes">${learnTile(d.id)}${modeTiles(d.id)}${gamesTile(d.id)}</div>
+    ${dirSeg()}
     <h2>Sons hors ligne</h2>
     <div class="card row"><div class="grow small" id="vstat">…</div><button class="ghost" id="vbtn" onclick="getVoices('${d.id}')">Télécharger</button></div>
     <h2>Mots</h2>
@@ -488,6 +545,7 @@ function grade(g) {
   session.grades.push(g);
   if (g > 1) { session.correct++; session.inARow++; } else session.inARow = 0;
   react(g, second);
+  countActivity(session, session.deckId);
   record(it.card, it.deck, g, false);
   if (g === 1 && !session.retried.has(it.card.id)) { session.retried.add(it.card.id); session.queue.push({ ...it }); }
 }
@@ -499,7 +557,7 @@ function react(g, second) {
   session.face = face(session.mood);
 }
 function next() { stopVoice(); session.i++; prepare(); renderSession(); window.scrollTo(0, 0); }
-function closeSession() { const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'home' }); sync(true); }
+function closeSession() { const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'vocab' }); sync(true); }
 const GCOL = { 1: 'var(--red)', 2: 'var(--orange)', 3: 'var(--yellow)', 4: 'var(--green)' };
 // Cartes : on se note sur 4 niveaux. Ailleurs, une réponse juste est verte.
 const barColor = g => GCOL[g === 3 && session.mode !== 'cards' ? 4 : g];

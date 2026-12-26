@@ -245,6 +245,7 @@ function mystFinish(r) {
   const g = game, it = g.items[g.i];
   g.result = r; g.solving = false;
   if (r !== 'lost') g.found++;
+  countActivity(g, PREFS.gDeck);
   record(it.card, it.deck, r === 'lost' ? 1 : g.hints || r !== 'exact' ? 2 : 3, false);
   if (r === 'lost') gSay('thinking', 'Nå er det mørkt…', `Husk: « ${it.text} »`);
   else gSay('love', r === 'exact' ? pick(LINES.happy) : NOTE[r], `« ${it.text} »`);
@@ -308,6 +309,7 @@ function sentFinish(state) {
   if (state === 'shown') { const w = it.words.map((text, id) => ({ id, text })); g.placed = w; g.loose = []; }
   g.state = state;
   if (state === 'right') g.found++;
+  countActivity(g, PREFS.gDeck);
   record(it.card, it.deck, state === 'shown' ? 1 : g.tries || g.hinted ? 2 : 3, false);
   if (state === 'right') gSay('love', pick(LINES.happy), `« ${it.card.ex} »`); else gSay('thinking', 'Slik er det:', `« ${it.card.ex} »`);
   renderGame();
@@ -414,6 +416,7 @@ function crossPut(c) {
   g.say.title = '';
   if (!crossLocked(g.at)) g.fill[g.at] = c;
   const fresh = X.entries.map((_, i) => i).filter(i => !g.done.has(i) && X.entries[i].cells.every(k => g.fill[k] === X.sol[k]));
+  if (fresh.length) countActivity(g, PREFS.gDeck);
   fresh.forEach(i => { g.done.add(i); const w = X.entries[i].w; record(w.card, w.deck, g.helped.has(i) ? 2 : 3, false); });
   const next = e.cells.slice(e.cells.indexOf(g.at) + 1).find(k => !crossLocked(k)); if (next != null) g.at = next;
   if (crossDone()) gSay('love', 'Skål!', 'Hele kryssordet er ferdig!');

@@ -30,7 +30,7 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .hero h1 { color: #fff; margin: 0; }
 .hero p { margin: 4px 0 0; opacity: .92; font-size: 15px; }
 .hero img { width: 82px; height: 82px; object-fit: contain; flex: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.2)); }
-.ring { width: 64px; height: 64px; flex: none; }
+.ring { width: 88px; height: 88px; flex: none; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .stat { text-align: center; padding: 12px 6px; }
 .stat b { display: block; font-size: 24px; font-weight: 800; }
@@ -43,6 +43,17 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .deck .name { font-weight: 700; font-size: 17px; }
 .badge { font-size: 13px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--orange) 20%, transparent); color: var(--orange); }
 .seal { color: var(--c2); font-size: 15px; }
+.recent { display: block; width: 100%; text-align: left; margin-bottom: 10px; padding: 14px 16px; }
+.deck-top { display: flex; align-items: center; gap: 12px; }
+.recent .emoji { font-size: 26px; width: 34px; text-align: center; }
+.recent .name { font-weight: 700; font-size: 17px; }
+.g-rings { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+.g-rings span { text-align: center; font-size: 12px; color: var(--muted); }
+.g-rings svg { display: block; width: 72px; height: 72px; margin: 0 auto 4px; }
+.g-rings circle { fill: none; stroke-width: 6; stroke-linecap: round; }
+.g-rings .bg { stroke: var(--line); }
+.g-rings text { text-anchor: middle; font-weight: 800; fill: var(--ink); }
+.see-all { width: 100%; padding: 14px; }
 .chev { color: var(--muted); font-size: 20px; }
 .foot { text-align: center; margin-top: 26px; font-size: 13px; color: var(--muted); }
 .foot button { text-decoration: underline; color: var(--muted); }
