@@ -1,6 +1,6 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v7';
-const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
+const CACHE = 'norske-min-v8';
+const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
   'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

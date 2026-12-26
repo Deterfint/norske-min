@@ -15,7 +15,7 @@ function readKey() {
 let KEY = readKey();
 
 // ───────── État local
-const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, synced: null });
+const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, grammar: {}, synced: null });
 let S = Object.assign(empty(), JSON.parse(localStorage.getItem('nm.state') || '{}'));
 let OUT = JSON.parse(localStorage.getItem('nm.outbox') || '[]');
 let PREFS = Object.assign({ dir: 'toTarget' }, JSON.parse(localStorage.getItem('nm.prefs') || '{}'));
@@ -69,11 +69,13 @@ async function sync(quiet) {
       else if (r.kind === 'meta') n.meta = r.data;
       else if (r.kind === 'event') n.events.push(r.data);
       else if (r.kind === 'learn') n.learn[r.id] = r.data;
+      else if (r.kind === 'grammar') n.grammar[r.id] = r.data;
     }
     n.decks.sort((a, b) => a.order - b.order);
     // Réponses pas encore envoyées : elles restent prioritaires.
     for (const x of OUT) {
       if (x.kind === 'card') n.prog[x.id] = x.data;
+      if (x.kind === 'grammar') n.grammar[x.id] = x.data;
       if (x.kind === 'learn') { if (x.del) delete n.learn[x.id]; else n.learn[x.id] = x.data; }
     }
     n.voices = voices.map(v => v.id);
@@ -84,7 +86,7 @@ async function sync(quiet) {
     syncMsg = navigator.onLine ? 'Synchro impossible (' + e.message + ')' : 'Hors ligne – les réponses seront envoyées plus tard';
   }
   syncing = false;
-  if (!quiet || (!session && !learn && !game)) render();
+  if (!quiet || (!session && !learn && !game && !gram)) render();
 }
 let flushTimer;
 function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => flush().catch(() => {}), 2500); }
@@ -261,6 +263,7 @@ function appleSay(text, slow) {
 function stopVoice() { current = null; player.pause(); speechSynthesis.cancel(); }
 // extras : la phrase d'exemple lente (dictée), téléchargée mais pas exigée pour le badge ✓.
 const voiceItems = (deck, extras = true) => {
+  if (deck.items) return deck.items;   // chapitre de grammaire
   const out = [];
   for (const c of deck.cards) { out.push([c.no, false], [c.no, true]); if (c.ex) out.push([c.ex, false]); if (c.ex && extras) out.push([c.ex, true]); }
   return out;
@@ -303,6 +306,9 @@ function render() {
   if (view.name === 'session' && session) return renderSession();
   if (view.name === 'learn' && learn) return renderLearn();
   if (view.name === 'game' && game) return renderGame();
+  if (view.name === 'gram' && gram) return renderGram();
+  if (view.name === 'grammar') return app.innerHTML = grammarView();
+  if (view.name === 'lesson') { const l = lessonOf(view.id); if (l) return app.innerHTML = lessonView(l), afterDeck(gramVoices(l)); }
   if (view.name === 'games') return app.innerHTML = gamesView();
   if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d); }
   app.innerHTML = homeView();
@@ -373,7 +379,7 @@ function homeView() {
     </div>
     ${resumeTile()}
     <button class="big-btn" ${S.decks.length ? '' : 'disabled'} onclick="start(null,'cards')">Réviser maintenant${due ? ` · ${Math.min(due, 20)} mots` : ''}</button>
-    ${S.decks.length ? `<div class="home-games">${gamesTile('')}</div>` : ''}
+    <div class="home-games">${S.decks.length ? gamesTile('') : ''}${grammarTile()}</div>
     <h2>Mes listes</h2>
     ${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
@@ -393,7 +399,7 @@ function voiceItemsReady(d) {
   readyCache[k] = false;
   Promise.all(voiceItems(d, false).map(([t, s]) => vkey(t, s))).then(keys => {
     readyCache[k] = keys.every(x => voiceSet.has(x));
-    if (readyCache[k] && view.name === 'home') render();
+    if (readyCache[k] && (view.name === 'home' || view.name === 'grammar')) render();
   });
   return false;
 }
@@ -433,7 +439,7 @@ async function afterDeck(d) {
   if (have >= avail) $('#vbtn').style.display = 'none';
 }
 async function getVoices(id) {
-  const d = S.decks.find(d => d.id === id), btn = $('#vbtn');
+  const d = S.decks.find(d => d.id === id) || gramVoices(lessonOf(id)), btn = $('#vbtn');
   btn.disabled = true;
   try {
     const n = await downloadVoices(d, (a, b) => { btn.textContent = `${a}/${b}`; });
@@ -598,7 +604,7 @@ function summary() {
 // ───────── Démarrage
 render();
 sync();
-setInterval(() => { if (!session && !learn && !game) sync(); }, 120000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn && !game) sync(); });
+setInterval(() => { if (!session && !learn && !game && !gram) sync(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn && !game && !gram) sync(); });
 window.addEventListener('online', () => sync(true));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

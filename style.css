@@ -205,3 +205,52 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .g-grid .at { box-shadow: 0 0 0 2.5px var(--k); z-index: 1; }
 .g-cluebar { flex: none; gap: 6px; height: 82px; }
 .g-step { width: 38px; height: 44px; border-radius: 12px; background: var(--line); font-size: 22px; font-weight: 700; flex: none; padding: 0; }
+
+/* Grammaire */
+.home-games { gap: 10px; }
+.mode.grammar { background: color-mix(in srgb, var(--c2) 75%, var(--c1)); }
+.gr-list { margin-top: 16px; }
+.gr-item { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; margin-bottom: 12px; }
+.gr-item .name { font-weight: 800; font-size: 18px; }
+.gr-item .row { margin-top: 8px; }
+.gr-item .track i { background: var(--k); }
+.gr-icon { width: 52px; height: 52px; border-radius: 15px; background: color-mix(in srgb, var(--k) 18%, var(--card)); display: grid; place-items: center; font-size: 27px; flex: none; }
+.gr-hero { align-items: flex-start; box-shadow: none; }
+.gr-hero h1 { font-size: 25px; line-height: 1.15; }
+.gr-hero .row { margin-top: 12px; }
+.gr-hero .track { background: rgba(255,255,255,.3); } .gr-hero .track i { background: #fff; }
+.gr-big { font-size: 34px; line-height: 1.1; }
+.gr-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.gr-levels button { padding: 12px 8px; border-radius: 14px; text-align: center; background: var(--card); border: 2px solid transparent; }
+.gr-levels button.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 14%, var(--card)); }
+.gr-levels b, .gr-levels span, .gr-levels small { display: block; }
+.gr-levels b { font-size: 16px; } .gr-levels span { font-size: 12px; color: var(--muted); } .gr-levels small { font-size: 12px; font-weight: 700; margin-top: 4px; }
+.gr-rule { margin-top: 16px; border-left: 6px solid var(--k); }
+.gr-rule h3 { margin: 0; font-size: 18px; line-height: 1.25; }
+.gr-rule p { margin: 12px 0 0; line-height: 1.5; font-size: 16px; }
+.gr-num { width: 32px; height: 32px; border-radius: 50%; background: var(--k); color: #fff; font-weight: 800; display: grid; place-items: center; flex: none; }
+.gr-pattern { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.gr-pattern span { padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, var(--k) 16%, var(--card)); }
+.gr-pattern span.v { background: var(--k); color: #fff; }
+.gr-pattern em { font-style: normal; color: var(--muted); }
+.gr-ex { margin-top: 14px; padding: 4px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.gr-ex .row { gap: 6px; padding: 7px 0; align-items: flex-start; }
+.gr-ex .no { font-size: 17px; font-weight: 500; }
+.gr-ex b { color: color-mix(in srgb, var(--k) 78%, var(--ink)); }
+.gr-go { width: 100%; padding: 13px; margin-top: 14px; border-radius: 13px; font-weight: 700; background: color-mix(in srgb, var(--k) 16%, var(--card)); }
+.gr-session .primary { background: var(--k); } .gr-session .primary:disabled { opacity: .4; }
+.gr-ask { text-align: center; font-weight: 700; margin: 16px 0 10px; }
+.gr-fr { padding: 20px 16px; margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3; } .gr-fr .lang { font-weight: 400; margin-bottom: 6px; }
+.gr-field { font-size: 20px; }
+.gr-gap { text-align: center; padding: 22px 14px; }
+.gr-flow { display: flex; flex-wrap: wrap; gap: 8px 7px; justify-content: center; align-items: center; font-size: 22px; margin-bottom: 12px; }
+.gr-slot { min-width: 64px; height: 40px; padding: 0 10px; font-weight: 800; border-radius: 9px 9px 3px 3px; border-bottom: 3px solid var(--k); background: color-mix(in srgb, var(--k) 12%, var(--card)); color: var(--ink); }
+.gr-slot.good { border-color: var(--green); background: color-mix(in srgb, var(--green) 18%, var(--card)); }
+.gr-slot.near { border-color: var(--orange); background: color-mix(in srgb, var(--orange) 18%, var(--card)); }
+.gr-tiles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 18px 0 6px; }
+.gr-tiles button { padding: 12px 18px; border-radius: 13px; font-size: 19px; font-weight: 700; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.12), inset 0 0 0 2px color-mix(in srgb, var(--k) 45%, transparent); }
+.gr-tiles .used { opacity: .25; }
+.gr-chars { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.gr-chars button { width: 52px; height: 42px; border-radius: 11px; background: var(--card); font-size: 19px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.gr-session .txt strong { font-size: 18px; }
+.gr-why { margin-top: 12px; padding: 13px 14px; border-left: 5px solid var(--k); line-height: 1.4; } .gr-why > * + * { margin-top: 6px; }
