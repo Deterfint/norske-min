@@ -398,13 +398,13 @@ function homeView() {
       <br><button onclick="sync()">Synchroniser</button></div>`;
 }
 let showAll = false;
-// Jauges d'une liste : 5 fois travaillée = pleine ; tous les mots vus = pleine ; 100 % de réussite = pleine.
+// Jauges d'une liste : 5 fois dans la journée = pleine ; tous les mots vus dans la journée = pleine ; 100 % de réussite = pleine.
 const FULL_TIMES = 5;
 const rateColor = r => r >= 80 ? 'var(--green)' : r >= 60 ? 'var(--yellow)' : 'var(--orange)';
 function deckGauges(st, total) {
   const g = [
-    { f: Math.min(1, st.times / FULL_TIMES), v: `${st.times}×`, l: 'travaillée', c: 'var(--c1)' },
-    { f: total ? st.words / total : 0, v: `${st.words}/${total}`, l: 'mots vus', c: 'var(--c2)' },
+    { f: Math.min(1, st.times / FULL_TIMES), v: `${st.times}×`, l: 'aujourd\'hui', c: 'var(--c1)' },
+    { f: total ? st.words / total : 0, v: `${st.words}/${total}`, l: 'mots du jour', c: 'var(--c2)' },
     { f: st.rate / 100, v: `${st.rate} %`, l: 'réussite', c: rateColor(st.rate) }];
   const C = 2 * Math.PI * 27;
   return `<div class="g-rings">${g.map(x => `<span><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="bg"/>${x.f ? `<circle cx="32" cy="32" r="27" stroke="${x.c}" stroke-dasharray="${C * x.f} ${C}" transform="rotate(-90 32 32)"/>` : ''}<text x="32" y="${x.v.length > 3 ? 36.5 : 37.5}" font-size="${x.v.length > 5 ? 12 : x.v.length > 3 ? 13.5 : 16}">${x.v}</text></svg>${x.l}</span>`).join('')}</div>`;
@@ -415,9 +415,12 @@ const rateOf = cards => { const [ok, n] = cards.reduce(([a, b], c) => { const p 
 const newActs = () => [...S.events, ...OUT.filter(x => x.kind === 'event').map(x => x.data)].filter(e => e.act);
 const todayActs = () => (S.meta.day === dayKey() ? S.meta.acts || 0 : 0) + newActs().filter(e => e.day === dayKey()).length;
 function deckStats(d) {
-  const seen = d.cards.map(c => prog(c.id)).filter(p => p.reviews);
-  return { last: Math.max(0, ...seen.map(p => +new Date(p.last || 0))), words: seen.length, rate: rateOf(d.cards),
-    times: Math.max(seen.length ? 1 : 0, ((S.meta.times || {})[d.id] || 0) + newActs().filter(e => e.deck === d.id).length) };
+  // Mots et séances : ceux d'aujourd'hui seulement ; la réussite compte depuis le début.
+  const t = dayKey(), seen = d.cards.map(c => prog(c.id)).filter(p => p.reviews);
+  const words = seen.filter(p => p.last && dayKey(new Date(p.last)) === t).length;
+  const mac = S.meta.day === t ? (S.meta.timesToday || {})[d.id] || 0 : 0;
+  return { last: Math.max(0, ...seen.map(p => +new Date(p.last || 0))), words, rate: rateOf(d.cards),
+    times: Math.max(words ? 1 : 0, mac + newActs().filter(e => e.deck === d.id && e.day === t).length) };
 }
 // Compte l'activité en cours, à la première réponse seulement.
 function countActivity(a, deckId) {
