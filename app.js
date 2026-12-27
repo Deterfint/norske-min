@@ -256,6 +256,33 @@ async function say(text, slow = false) {
     if (token !== current) return;
   }
 }
+// Une goutte qui tombe (WAV 16 bits, 22 kHz) : le « plouf » à la place du mot manquant, comme sur le Mac.
+const SPLASH = (() => {
+  const hz = 22050, n = Math.round(hz * .55), b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, hz, true); v.setUint32(28, hz * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let phase = 0, foam = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / hz;
+    phase += 2 * Math.PI * (260 + 620 * Math.min(1, t / .16)) / hz;
+    foam += .22 * (Math.random() * 2 - 1 - foam);
+    v.setInt16(44 + i * 2, 32767 * Math.min(1, t / .008) * (.45 * Math.sin(phase) * Math.exp(-t * 13) + .5 * foam * Math.exp(-t * 8)), true);
+  }
+  let s = ''; b.forEach(x => { s += String.fromCharCode(x); });
+  return 'data:audio/wav;base64,' + btoa(s);
+})();
+// Fossen : le début de la phrase, le plouf, la fin. Voix de l'iPhone : le son Google donnerait la réponse.
+async function sayGap(before, after, slow) {
+  stopVoice();
+  const token = current = {};
+  player.src = SILENCE; player.play().catch(() => {});
+  if (before) await appleSay(before, slow);
+  if (token !== current) return;
+  player.src = SPLASH; player.playbackRate = 1;
+  const end = new Promise(r => { player.onended = player.onerror = r; });
+  try { await player.play(); await end; } catch (e) { /* la phrase continue sans le plouf */ }
+  if (token === current && after) await appleSay(after, slow);
+}
 // Le son Google d'un texte ; sans lui (pas préparé, ou hors ligne et pas téléchargé), voix de l'iPhone.
 async function voiceSound(text, slow) {
   let rate = 1;

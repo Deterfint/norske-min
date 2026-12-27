@@ -210,6 +210,15 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .g-plank { min-height: 44px; padding: 8px 14px; border-radius: 9px; font-size: 17px; font-weight: 700; color: #33211a; background: var(--wood); border-bottom: 3px solid var(--wood2); }
 .g-plank.fixed { opacity: .65; } .g-plank.ok { background: #bfe3b8; border-color: #6faa68; opacity: 1; } .g-plank.no { background: #ffd09a; border-color: var(--orange); }
 .g-slot { width: 52px; height: 44px; border-radius: 9px; border: 2px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
+.g-slot.wide { width: 84px; }
+span.g-plank { display: inline-flex; align-items: center; }
+#g-verify:disabled { opacity: .45; }
+.g-text { display: flex; flex-wrap: wrap; gap: 8px 7px; justify-content: center; align-items: center; font-size: 21px; font-weight: 700; line-height: 1.25; }
+.g-hole { display: inline-flex; align-items: center; gap: 2px; }
+.g-gap { width: 132px; height: 44px; padding: 0 8px; text-align: center; font-size: 19px; font-weight: 700; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); background: var(--bg); outline: none; }
+.g-gap:focus { border-color: var(--k); } .g-gap.ok { border-color: var(--green); } .g-gap.no { border-color: var(--orange); }
+.g-ears { margin-bottom: 14px; }
+.g-fr { margin-top: 14px; text-align: center; color: var(--muted); font-size: 16px; }
 .g-gridbox { display: grid; place-items: center; }
 .g-grid { display: grid; }
 .g-grid button { position: relative; margin: 1px; padding: 0; border-radius: 5px; background: var(--card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); font-weight: 800; font-size: calc(var(--cell) * .54); color: var(--ink); }

@@ -1,19 +1,22 @@
 'use strict';
-// Les trois jeux de l'app Mac, en plus simple : Langhuset (mots croisés), Langskipet (phrase en désordre),
-// Runesteinen (mot ou phrase mystère). Mêmes règles, mêmes niveaux, et les réponses comptent dans la progression.
+// Les quatre jeux de l'app Mac, en plus simple : Langhuset (mots croisés), Langskipet (phrase en désordre),
+// Runesteinen (mot ou phrase mystère), Fossen (mot manquant). Mêmes règles, mêmes niveaux, et les réponses comptent dans la progression.
 
 let game = null;                 // { kind, ... } pendant une partie
 const GKINDS = {
   crossword: { place: 'Langhuset', title: 'Mots croisés', color: 'var(--c1)', wish: ['Kom inn i varmen!', 'Her løser vi ord.'] },
   sentence: { place: 'Langskipet', title: 'Phrase en désordre', color: 'var(--c2)', wish: ['Skipet er klart!', 'Sett ordene i riktig rekkefølge.'] },
   mystery: { place: 'Runesteinen', title: 'Mot mystère', color: 'var(--c0)', wish: ['Runene skjuler et ord.', 'Trykk på meg for et hint.'] },
+  gap: { place: 'Fossen', title: 'Mot manquant', color: 'color-mix(in srgb, var(--c2) 55%, #1d8f86)' },
 };
 const GLEVELS = {
   easy: { title: 'Facile', next: 'medium', lives: 7, first: true, cross: [8, 8, 8], words: [4, 4] },
   medium: { title: 'Moyen', next: 'hard', lives: 7, first: false, cross: [12, 11, 9], words: [5, 6] },
   hard: { title: 'Difficile', next: null, lives: 5, first: false, cross: [15, 12, 10], words: [7, 12] },   // [mots, lignes, colonnes]
 };
-const gLevel = () => GLEVELS[PREFS.gLevel] ? PREFS.gLevel : 'medium';
+// Fossen n'a pas de niveau facile.
+const gLevels = kind => Object.keys(GLEVELS).filter(l => kind !== 'gap' || l !== 'easy');
+const gLevel = kind => gLevels(kind).includes(PREFS.gLevel) ? PREFS.gLevel : 'medium';
 const gDecks = () => { const d = S.decks.filter(d => d.id === PREFS.gDeck); return d.length ? d : S.decks; };
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
@@ -62,15 +65,18 @@ function gPart(items, level, min) {
   const keep = new Set(order.slice(from, from + size));
   return items.filter((_, i) => keep.has(i));
 }
-function gSentences(decks, count, level) {
+function gAllSentences(decks) {
   const seen = new Set();
-  const all = gRanked(decks).flatMap(({ d, c }) => {
+  return gRanked(decks).flatMap(({ d, c }) => {
     const s = (c.ex || '').trim(), end = s.match(/[.!?…]*$/)[0], core = s.slice(0, s.length - end.length);
     const words = core.split(/\s+/).filter(Boolean);
     if (!(c.exFr || '').trim() || /[.!?…«»"–:;]/.test(core) || words.length < 4 || words.length > 12 || seen.has(c.ex)) return [];
     seen.add(c.ex);
     return [{ deck: d.id, card: c, words, end, hard: words.length + words.join('').length / 100 }];
   });
+}
+function gSentences(decks, count, level) {
+  const all = gAllSentences(decks);
   const [a, b] = GLEVELS[level].words, exact = all.filter(s => s.words.length >= a && s.words.length <= b);
   return (exact.length >= count * 2 ? exact : gPart(all, level, count * 2)).slice(0, count);
 }
@@ -93,7 +99,7 @@ function gMasked(sentence, word) {
 }
 
 // ───────── Dessins de l'app Mac, sans le fjord
-const GART = Object.fromEntries([['crossword', 'maison'], ['sentence', 'bateau'], ['mystery', 'pierre']].map(([k, f]) => [k, `<img src="img/jeu-${f}.png" alt="">`]));
+const GART = Object.fromEntries([['crossword', 'maison'], ['sentence', 'bateau'], ['mystery', 'pierre'], ['gap', 'foss']].map(([k, f]) => [k, `<img src="img/jeu-${f}.png" alt="">`]));
 
 // ───────── Entrée des jeux
 function openGames(deckId) { PREFS.gDeck = deckId || ''; savePrefs(); go({ name: 'games', deck: deckId || '' }); }
@@ -108,13 +114,13 @@ function gamesView() {
     <h1>Jeux</h1>
     <p class="muted small">${d ? `Avec la liste « ${esc(d.name)} »` : 'Avec mes mots à réviser'}</p>
     <div class="bubble"><img src="${face('happy')}" alt=""><div class="txt"><b>Velkommen!</b>Hva vil du spille i dag?</div></div>
-    <div class="g-hub">${['crossword', 'sentence', 'mystery'].map(k => `<button class="card g-place" style="--k:${GKINDS[k].color}" onclick="startGame('${k}')">
+    <div class="g-hub">${Object.keys(GKINDS).map(k => `<button class="card g-place" style="--k:${GKINDS[k].color}" onclick="startGame('${k}')">
       <span class="g-art">${GART[k]}</span><span class="grow"><div class="name">${GKINDS[k].place}</div><div class="muted small">${k === 'mystery' ? 'Mot ou phrase mystère' : GKINDS[k].title}</div></span><span class="chev">›</span></button>`).join('')}</div>`;
 }
 function closeGame() { stopVoice(); game = null; go({ name: 'games', deck: view.deck }); sync(true); }
 
 function startGame(kind) {
-  const level = gLevel(), decks = gDecks(), L = GLEVELS[level], from = view.deck || '';
+  const level = gLevel(kind), decks = gDecks(), L = GLEVELS[level], from = view.deck || '';
   stopVoice();
   const g = game = { kind, level, found: 0, panel: false, say: null };
   if (kind === 'crossword') {
@@ -125,6 +131,8 @@ function startGame(kind) {
   } else if (kind === 'sentence') {
     g.items = gSentences(decks, 6, level); g.i = 0; g.empty = !g.items.length;
     if (!g.empty) sentDeal(g);
+  } else if (kind === 'gap') {
+    gapStart(g, decks);
   } else {
     g.items = PREFS.gPhrase ? gSentences(decks, 6, level).map(mystFromSentence) : [];
     g.phrase = g.items.length > 0;
@@ -138,7 +146,8 @@ function startGame(kind) {
 }
 function gSay(mood, title, text = '') { game.say = { face: face(mood), title, text }; }
 function greet() {
-  if (game.kind === 'mystery' && game.phrase) gSay('tip', 'Runene skjuler en setning.', 'Trenger du hjelp? Trykk på meg!');
+  if (game.kind === 'gap') gapGreet();
+  else if (game.kind === 'mystery' && game.phrase) gSay('tip', 'Runene skjuler en setning.', 'Trenger du hjelp? Trykk på meg!');
   else gSay('happy', ...GKINDS[game.kind].wish);
 }
 const gOops = () => pick(['Uff da!', 'Oi oi oi…', 'Nesten!']);
@@ -147,7 +156,7 @@ const gOops = () => pick(['Uff da!', 'Oi oi oi…', 'Nesten!']);
 function renderGame() {
   const g = game, K = GKINDS[g.kind];
   const n = g.empty ? '' : g.kind === 'crossword' ? `${g.done.size}/${g.x.entries.length}` : g.i < g.items.length ? `${g.i + 1}/${g.items.length}` : '';
-  const main = g.empty ? gEmpty() : g.kind !== 'crossword' && g.i >= g.items.length ? gEnd() : { crossword: crossView, sentence: sentView, mystery: mystView }[g.kind]();
+  const main = g.empty ? gEmpty() : g.kind !== 'crossword' && g.i >= g.items.length ? gEnd() : { crossword: crossView, sentence: sentView, mystery: mystView, gap: gapView }[g.kind]();
   $('#app').innerHTML = `<div class="game" style="--k:${K.color}">
     <div class="row g-head"><button class="close" onclick="closeGame()" aria-label="Fermer le jeu">✕</button>${game.kind === 'sentence' ? '' : `<span class="g-mini">${GART[game.kind]}</span>`}
       <b class="grow">${K.place}</b><span class="muted small">${n}</span>
@@ -165,13 +174,14 @@ function gPanel() {
   return `<div class="card g-panel">
     <select aria-label="Mots de la partie" onchange="gSet('gDeck', this.value)"><option value="">Mes mots à réviser</option>
       ${S.decks.filter(d => !d.folder).map(opt).join('')}${folders.map(f => `<optgroup label="${esc(f)}">${S.decks.filter(d => d.folder === f).map(opt).join('')}</optgroup>`).join('')}</select>
-    ${gSeg(Object.entries(GLEVELS).map(([k, l]) => [k, l.title]), gLevel(), 'gSetLevel')}
+    ${gSeg(gLevels(g.kind).map(k => [k, GLEVELS[k].title]), gLevel(g.kind), 'gSetLevel')}
+    ${g.kind === 'gap' ? gSeg([[false, 'Écrite'], [true, 'Lue']], !!PREFS.gHeard, 'gSetHeard') : ''}
     ${g.kind === 'mystery' ? gSeg([[false, 'Mot'], [true, 'Phrase']], !!PREFS.gPhrase, 'gSetPhrase') : ''}
     ${g.kind === 'crossword' ? gSeg([[false, 'Traduction'], [true, 'Définition']], !!PREFS.gNorsk, 'gSetNorsk') : ''}
     <div class="muted small">${g.kind === 'crossword' ? 'Changer de mots ou de niveau' : 'Changer un réglage'} commence une nouvelle partie.</div></div>`;
 }
 function gSet(k, v) { PREFS[k] = v; savePrefs(); startGame(game.kind); }
-const gSetLevel = v => gSet('gLevel', v), gSetPhrase = v => gSet('gPhrase', v);
+const gSetLevel = v => gSet('gLevel', v), gSetPhrase = v => gSet('gPhrase', v), gSetHeard = v => gSet('gHeard', v);
 function gSetNorsk(v) { PREFS.gNorsk = v; savePrefs(); game.panel = false; if (v) gSay('tip', 'Bare norsk nå!', 'Modig!'); renderGame(); }
 function gBuddy(text) {
   const s = game.say;
@@ -181,12 +191,12 @@ function gBuddy(text) {
 const gEmpty = () => `<div class="summary"><img src="${face('thinking')}" alt=""><h1>Pas assez de mots</h1><p class="muted">Choisis une autre liste avec ⚙︎.</p></div>`;
 function gEnd() {
   const g = game, n = g.items.length, up = g.found * 5 >= n * 4 ? GLEVELS[g.level].next : null;
-  const what = g.kind === 'mystery' && !g.phrase ? plural(g.found, 'mot trouvé', 'mots trouvés') : plural(g.found, 'phrase juste', 'phrases justes');
+  const what = g.kind === 'mystery' && !g.phrase ? plural(g.found, 'mot trouvé', 'mots trouvés') : g.kind === 'gap' ? plural(g.found, 'phrase complétée', 'phrases complétées') : plural(g.found, 'phrase juste', 'phrases justes');
   return `<div class="summary"><img src="${face(g.found * 5 >= n * 4 ? 'cool' : 'happy')}" alt=""><h1>${what} sur ${n}</h1>
     <p class="muted">Tes réponses comptent dans ta progression.</p>${gAgain(up)}</div>`;
 }
 const gAgain = up => `<div class="actions"><button class="${up ? 'secondary' : 'primary'}" onclick="startGame(game.kind)">Rejouer</button>${up ? `<button class="primary" onclick="gSetLevel('${up}')">Niveau ${GLEVELS[up].title.toLowerCase()}</button>` : ''}</div>`;
-function gHint() { ({ crossword: crossHint, sentence: sentHint, mystery: mystHint })[game.kind](); renderGame(); }
+function gHint() { ({ crossword: crossHint, sentence: sentHint, mystery: mystHint, gap: gapHint })[game.kind](); renderGame(); }
 
 const GROWS = ['qwertyuiopå', 'asdfghjkløæ', 'zxcvbnm'];
 function gKeys(fn, state, erase) {
@@ -211,7 +221,7 @@ document.addEventListener('keydown', e => {   // clavier d'ordinateur ou d'iPad
   if (!game || game.empty || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName)) return;
   const c = e.key.toLowerCase();
   if (game.kind === 'crossword' && e.key === 'Backspace') { e.preventDefault(); crossErase(); }
-  else if (e.key.length === 1 && GALPHA.includes(c) && game.kind !== 'sentence') { if (game.kind === 'crossword') crossType(c); else mystPlay(c); }
+  else if (e.key.length === 1 && GALPHA.includes(c) && (game.kind === 'crossword' || game.kind === 'mystery')) { if (game.kind === 'crossword') crossType(c); else mystPlay(c); }
 });
 
 // ───────── Runesteinen
@@ -335,6 +345,161 @@ function sentView() {
   return `${gBuddy()}<div class="g-sea"><span style="--p:${(g.found / g.items.length).toFixed(3)}">${GART.sentence}</span></div>
     <div class="card g-line"><div class="g-lab">Français</div><div class="g-clue long">${esc(it.card.exFr)}</div>
       <div class="g-planks">${chips}${g.loose.map(() => '<span class="g-slot"></span>').join('')}<b>${esc(it.end)}</b></div></div>${bottom}`;
+}
+
+// ───────── Fossen : un ou deux mots du vocabulaire sont tombés de la phrase
+/** Les formes à lire d'une fiche : « å bære [bærer, bar, har båret] » → quatre formes (comme SpokenText sur le Mac). */
+function gapParts(no) {
+  const forms = [];
+  let base = no.replace(/\[([^\]]*)\]/g, (_, x) => { if (x.includes(',')) forms.push(x); return ' '; });
+  base = base.replace(/\(([^)]*)\)/g, (m, x, at, s) => {
+    if (x.includes(',') || (at + m.length === s.length && x.length > 4 && x !== 'pluriel')) { forms.push(x); return ' '; }
+    return ['pluriel', 'n', 'å'].includes(x) ? ' ' : x;
+  });
+  return [base, ...forms].flatMap(p => p.replace(/…|\.\.\./g, ',').split(/[,/]/)).map(p => p.trim().replace(/\s+/g, ' ')).filter(Boolean);
+}
+/** Les mots seuls d'une fiche ; une expression de plusieurs mots n'en donne aucun. */
+function gapForms(no) {
+  return gapParts(no).flatMap(p => {
+    const w = p.toLowerCase().split(' ').map(x => x.replace(/^\p{P}+|\p{P}+$/gu, '')).filter(Boolean);
+    while (w.length > 1 && ['å', 'en', 'ei', 'et', 'har', 'er'].includes(w[0])) w.shift();
+    while (w.length > 1 && w[w.length - 1] === 'seg') w.pop();
+    return w.length === 1 && w[0].length > 1 && /^\p{L}+$/u.test(w[0]) ? [w[0]] : [];
+  });
+}
+const gapKind = no => /^å /i.test(no) ? 'verb' : /^(en |ei |et |\((en|ei|et)\))/i.test(no) ? 'noun' : 'other';
+const GAP_ENDS = ['n', 'en', 'a', 'et', 't', 'r', 'er', 'ne', 'ene', 'e', 'te', 'de', 'dde', 'ere', 'est', 'este'];
+/** Le mot de la phrase est-il cette forme, ou cette forme avec une terminaison ? */
+function gapMatch(word, form) {
+  if (word === form) return true;
+  if (form.length < 3) return false;
+  const stem = form.replace(/e$/, '');
+  return GAP_ENDS.some(e => word === form + e || (stem.length >= 3 && word === stem + e));
+}
+/** Ponctuation collée au mot : « te, » → ['te', ',']. */
+const gapSplit = t => { const tail = t.match(/[^\p{L}]*$/u)[0]; return [t.slice(0, t.length - tail.length), tail]; };
+function gapVocabulary() {
+  const kinds = new Map();
+  S.decks.forEach(d => d.cards.forEach(c => gapForms(c.no).forEach(f => kinds.set(f, gapKind(c.no)))));
+  return w => { if (kinds.has(w)) return kinds.get(w); for (const [f, k] of kinds) if (gapMatch(w, f)) return k; return null; };
+}
+/** Le mot de la fiche d'abord, puis (parfois) un autre mot des listes. */
+function gapItem(s, kindOf, two) {
+  const bare = s.words.map(w => gapSplit(w)[0].toLowerCase()), forms = gapForms(s.card.no);
+  let i = bare.findIndex(w => forms.includes(w));
+  if (i < 0) i = bare.findIndex(w => forms.some(f => gapMatch(w, f)));
+  if (i < 0) return null;
+  const hole = (at, kind) => ({ at, kind, word: at ? gapSplit(s.words[at])[0] : bare[at] });
+  const first = hole(i, gapKind(s.card.no)), holes = [first];
+  if (two && s.words.length >= 5) {
+    const j = shuffle(bare.map((_, k) => k).filter(k => k && Math.abs(k - i) > 1 && bare[k].length > 3 && bare[k] !== bare[i])).find(k => kindOf(bare[k]));
+    if (j != null) holes.push(hole(j, kindOf(bare[j])));
+  }
+  return { ...s, first, holes: holes.sort((a, b) => a.at - b.at) };
+}
+function gapStart(g, decks) {
+  g.heard = !!PREFS.gHeard; g.typing = g.level === 'hard'; g.i = 0;
+  const kindOf = gapVocabulary(), n = 6;
+  const all = gAllSentences(decks).map(s => gapItem(s, kindOf, !g.heard)).filter(Boolean);
+  const exact = all.filter(s => g.typing ? s.words.length > 5 : s.words.length < 7);
+  g.items = (exact.length >= n * 2 ? exact : all).slice(0, n);
+  g.others = g.typing ? [] : shuffle(gAllSentences(S.decks)).slice(0, 150).map(s => gapItem(s, kindOf, false)).filter(Boolean).map(s => s.first);
+  g.empty = !g.items.length;
+  if (!g.empty) gapDeal(g);
+}
+function gapDeal(g) {
+  const it = g.items[g.i];
+  g.state = 'open'; g.tries = 0; g.hints = 0; g.french = false;
+  g.placed = it.holes.map(() => null); g.typed = it.holes.map(() => ''); g.loose = [];
+  if (g.typing) return;
+  // Phrase écrite : des mots du même genre (la traduction départage).
+  // Phrase lue : d'un autre genre, sinon plusieurs réponses iraient.
+  const used = new Set(it.words.map(w => gapSplit(w)[0].toLowerCase())), words = it.holes.map(h => h.word), kinds = it.holes.map(h => h.kind);
+  const pool = shuffle(g.others);
+  for (const o of [...pool.filter(o => kinds.includes(o.kind) !== g.heard), ...pool]) {
+    if (words.length >= 4 + it.holes.length) break;
+    if (!used.has(o.word.toLowerCase())) { used.add(o.word.toLowerCase()); words.push(o.word); }
+  }
+  g.loose = shuffle(words);
+}
+function gapGreet() {
+  const g = game, it = g.items[g.i]; if (g.empty || !it) return gSay('happy', 'Velkommen til fossen!');
+  if (g.heard) return gSay('happy', 'Trykk og hør godt etter!', g.typing ? 'Skriv ordet som falt i fossen.' : 'Hvilket ord falt i fossen?');
+  const many = it.holes.length > 1;
+  gSay('happy', many ? 'To ord falt i fossen!' : 'Et ord falt i fossen!', (g.typing ? 'Skriv ' : 'Finn ') + (many ? 'ordene som mangler.' : 'ordet som mangler.'));
+}
+const gapOver = () => game.state === 'right' || game.state === 'shown';
+const gapAnswer = h => (game.typing ? game.typed[h] : game.placed[h]) || '';
+const gapResult = h => check(gapAnswer(h), game.items[game.i].holes[h].word, true);
+const gapOK = h => ['exact', 'accents'].includes(gapResult(h));
+const gapFull = () => game.items[game.i].holes.every((_, h) => gapAnswer(h).trim());
+function gapPlace(i) {
+  const g = game, h = g.placed.indexOf(null); if (gapOver() || h < 0) return;
+  g.placed[h] = g.loose.splice(i, 1)[0]; g.state = 'open';
+  if (gapFull()) gapCheck(); else renderGame();
+}
+function gapTake(h) { const g = game; if (gapOver() || g.placed[h] == null) return; g.loose.push(g.placed[h]); g.placed[h] = null; g.state = 'open'; renderGame(); }
+function gapType(h, el) { game.typed[h] = el.value; el.classList.remove('ok', 'no'); $('#g-verify').disabled = !gapFull(); }
+function gapEnter() {
+  const h = game.typed.findIndex(t => !t.trim());
+  if (h < 0) gapCheck(); else document.querySelectorAll('.g-gap')[h].focus();
+}
+function gapCheck() {
+  const g = game; if (gapOver() || !gapFull()) return;
+  const all = g.placed.map((_, h) => h);
+  if (all.every(gapOK)) return gapFinish('right');
+  g.tries++; g.state = 'wrong';
+  if (g.typing && all.some(h => gapResult(h) === 'typo')) gSay('oops', 'Nesten!', 'Sjekk hvordan ordet skrives.');
+  else gSay('oops', pick(['Uff da!', 'Oi oi oi…']), 'Prøv en gang til.');
+  renderGame();
+}
+function gapFinish(state) {
+  const g = game, it = g.items[g.i];
+  if (gapOver()) return;
+  stopVoice(); g.state = state;
+  if (state === 'right') g.found++;
+  countActivity(g, PREFS.gDeck);
+  record(it.card, it.deck, state === 'shown' ? 1 : g.tries || g.hints ? 2 : 3, false);
+  if (state === 'right') gSay('love', pick(LINES.happy)); else gSay('thinking', 'Slik er det!', 'Neste gang går det bedre.');
+  renderGame();
+}
+/** Lue : la traduction, puis la première lettre du mot qui manque encore. Écrite : la lettre. */
+function gapHint() {
+  const g = game, it = g.items && g.items[g.i];
+  if (!it || gapOver()) return;
+  g.hints++;
+  if (g.heard && g.hints === 1) { g.french = true; return gSay('thinking', 'Et lite hint…', 'Nå ser du hva setningen betyr.'); }
+  const h = Math.max(0, it.holes.findIndex((_, h) => !gapOK(h)));
+  gSay('thinking', 'Et lite hint…', `Ordet begynner på « ${it.holes[h].word[0]} ».`);
+}
+function gapNext() { stopVoice(); game.i++; if (game.i < game.items.length) { gapDeal(game); greet(); } renderGame(); }
+/** La phrase lue, avec un « plouf » à la place du mot. */
+function gapListen(slow) {
+  const it = game.items[game.i], at = it.first.at, tail = gapSplit(it.words[at])[1], after = it.words.slice(at + 1).join(' ');
+  if (gapOver()) return say(it.card.ex, slow);
+  sayGap(it.words.slice(0, at).join(' '), after && after + (it.end || '.'), slow);
+}
+function gapView() {
+  const g = game, it = g.items[g.i], over = gapOver();
+  const slot = h => {
+    const w = it.holes[h];
+    if (over) return `<span class="g-plank ${g.state === 'shown' ? 'no' : 'ok'}">${esc(w.at ? w.word : w.word[0].toUpperCase() + w.word.slice(1))}</span>`;
+    const mark = g.state === 'wrong' ? (gapOK(h) ? 'ok' : 'no') : '';
+    if (g.typing) return `<input class="g-gap ${mark}" ${h === 0 ? 'id="g-answer"' : ''} aria-label="Mot manquant ${h + 1}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(g.typed[h])}"
+      oninput="gapType(${h},this)" onkeydown="if(event.key==='Enter'){event.preventDefault();gapEnter()}">`;
+    return g.placed[h] != null ? `<button class="g-plank ${mark}" onclick="gapTake(${h})" aria-label="Retirer ${esc(g.placed[h])}">${esc(g.placed[h])}</button>` : '<span class="g-slot wide"></span>';
+  };
+  const line = it.words.map((w, i) => {
+    const h = it.holes.findIndex(x => x.at === i), end = i === it.words.length - 1 ? it.end : '';
+    return h < 0 ? `<span>${esc(w + end)}</span>` : `<span class="g-hole">${slot(h)}${esc(gapSplit(w)[1] + end)}</span>`;
+  }).join('');
+  const ears = g.heard || over ? `<div class="listen g-ears"><button aria-label="Écouter" onclick="gapListen(false)">${SPK}</button><button class="slow" aria-label="Écouter lentement" onclick="gapListen(true)">${TURTLE}</button></div>` : '';
+  const stuck = g.state === 'wrong' ? `<div class="actions"><button class="secondary" onclick="gapFinish('shown')">Voir la réponse</button><button class="secondary" onclick="gapFinish('right')">Mon mot va aussi</button></div>` : '';
+  const bottom = over ? `<div class="actions"><button class="primary" onclick="gapNext()">${g.i + 1 < g.items.length ? 'Phrase suivante' : 'Terminer'}</button></div>`
+    : g.typing ? `<div class="actions"><button class="primary" id="g-verify" onclick="gapCheck()" ${gapFull() ? '' : 'disabled'}>Vérifier</button></div>${stuck}`
+    : `<div class="g-planks loose">${g.loose.map((p, i) => `<button class="g-plank" onclick="gapPlace(${i})">${esc(p)}</button>`).join('')}</div>${stuck}`;
+  return `${gBuddy()}<div class="card g-line">${ears}<div class="g-text">${g.heard && !over ? slot(0) : line}</div>
+      ${!g.heard || over || g.french ? `<div class="g-fr">${esc(it.card.exFr)}</div>` : ''}</div>${bottom}`;
 }
 
 // ───────── Langhuset : fabrication de la grille (même méthode que sur le Mac)
