@@ -590,6 +590,8 @@ function renderSession() {
   const f = $('#answer'); if (f && !s.state.result) setTimeout(() => f.focus(), 50);
 }
 const SPK = '<svg class="spk-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5z"/><path class="o" d="M15.3 9.2a4 4 0 0 1 0 5.6M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
+// Tortue plate : écouter lentement (même dessin que TurtleShape sur le Mac).
+const TURTLE = '<svg class="spk-ic" viewBox="0 0 24 24" aria-hidden="true"><mask id="ecailles"><path fill="#fff" stroke="none" d="M0 0h24v24H0z"/><path stroke="#000" stroke-width=".9" stroke-linecap="butt" d="M8.2 11.4h4.2M8.2 11.4 6 7.6M12.4 11.4l2.2-3.8M8.2 11.4 7 16M12.4 11.4l1.2 4.6"/></mask><g fill="currentColor" stroke="none"><path mask="url(#ecailles)" d="M2.8 15.2C2.8 9.8 6 6 10.3 6s7.5 3.8 7.5 9.2z"/><ellipse cx="20.7" cy="11.2" rx="2.5" ry="2.2"/></g><path stroke-width="2" d="M4 17.1H16.6C19.4 17.1 20.2 15.4 20.2 12.4"/><path stroke-width="3" d="M6.4 17.8 5.8 18.8M14 17.8l.6 1"/></svg>';
 // text : un texte, ou plusieurs lus à la suite (le mot et sa phrase d'exemple).
 function speakBtn(text) { return `<button class="spk" aria-label="Écouter" onclick="event.stopPropagation();say(${esc(JSON.stringify(text))})">${SPK}</button>`; }
 // Un seul haut-parleur par carte : il lit le mot, puis la phrase d'exemple une fois qu'elle est affichée.
@@ -624,7 +626,7 @@ function body(it) {
   // Écrire / dictée
   const listening = s.mode === 'listening', expected = listening ? dictation(it) : answerOf(it), sentence = dictSentence(it);
   const top = listening
-    ? `<div class="card prompt"><div class="listen"><button aria-label="Écouter" onclick="say(${esc(JSON.stringify(expected))})">${SPK}</button><button class="slow" onclick="say(${esc(JSON.stringify(expected))}, true)">Lent</button></div>
+    ? `<div class="card prompt"><div class="listen"><button aria-label="Écouter" onclick="say(${esc(JSON.stringify(expected))})">${SPK}</button><button class="slow" aria-label="Écouter lentement" onclick="say(${esc(JSON.stringify(expected))}, true)">${TURTLE}</button></div>
        <div class="muted">${sentence ? 'Écris la phrase que tu entends' : 'Écris ce que tu entends'}</div>${st.result ? `<div class="answer${sentence ? ' sentence' : ''}">${esc(expected)}</div>${sentence ? `${it.card.exFr ? `<div class="exfr">${esc(it.card.exFr)}</div>` : ''}<div class="exfr"><b>${esc(it.card.no)}</b> · ${esc(it.card.fr)}</div>` : `<div class="exfr">${esc(it.card.fr)}</div>`}` : ''}</div>`
     : promptCard(it, false);
   const cls = !st.result ? '' : st.result === 'exact' ? 'good' : st.result === 'wrong' ? 'bad' : 'near';
