@@ -229,26 +229,42 @@ async function voiceBytes(k) {
   return bytes.buffer;
 }
 let current, soundURL;
-// Le son ne part que d'un toucher sur 🔊 ou 🐢, jamais tout seul.
+// Le son ne part que d'un toucher sur le haut-parleur, jamais tout seul.
+// Plusieurs textes (le mot puis sa phrase d'exemple) sont lus à la suite.
 async function say(text, slow = false) {
-  if (!text) return;
+  const list = [].concat(text).filter(t => t && t.trim());
+  if (!list.length) return;
   stopVoice();
   const token = current = {};
   // Lancé pendant le toucher : iOS autorise ensuite ce lecteur à jouer le son, une fois chargé.
   player.src = SILENCE; player.play().catch(() => {});
-  let buf = null, rate = 1;
+  const sounds = list.map(t => voiceSound(t, slow));   // tous chargés d'avance : pas d'attente entre les deux
+  for (let i = 0; i < list.length; i++) {
+    const { buf, rate } = await sounds[i];
+    if (i) await new Promise(r => setTimeout(r, 450));
+    if (token !== current) return;
+    if (!buf) { player.pause(); await appleSay(list[i], slow); }
+    else {
+      if (soundURL) URL.revokeObjectURL(soundURL);
+      player.src = soundURL = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
+      player.playbackRate = rate;
+      const end = new Promise(r => { player.onended = player.onerror = r; });
+      try { await player.play(); }
+      catch (e) { if (token === current) toast('Son bloqué : touche encore le haut-parleur'); return; }
+      await end;
+    }
+    if (token !== current) return;
+  }
+}
+// Le son Google d'un texte ; sans lui (pas préparé, ou hors ligne et pas téléchargé), voix de l'iPhone.
+async function voiceSound(text, slow) {
+  let rate = 1;
   try {
     let k = await vkey(text, slow);
     if (!voiceSet.has(k) && slow) { k = await vkey(text, false); rate = 0.8; }
-    if (voiceSet.has(k)) buf = await voiceBytes(k);
-  } catch (e) { /* hors ligne et pas téléchargé : voix de l'iPhone */ }
-  if (token !== current) return;
-  if (!buf) { player.pause(); return appleSay(text, slow); }
-  if (soundURL) URL.revokeObjectURL(soundURL);
-  player.src = soundURL = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
-  player.playbackRate = rate;
-  try { await player.play(); }
-  catch (e) { if (token === current) toast('Son bloqué : touche encore 🔊'); }
+    if (voiceSet.has(k)) return { buf: await voiceBytes(k), rate };
+  } catch (e) { /* voix de l'iPhone */ }
+  return { buf: null, rate };
 }
 function appleSay(text, slow) {
   return new Promise(res => {
@@ -476,7 +492,7 @@ function deckView(d) {
   const due = dueCount(d), mastered = d.cards.filter(c => prog(c.id).box >= 5).length;
   const words = d.cards.map(c => {
     const p = prog(c.id), filled = p.reviews ? Math.max(0, Math.min(4, p.box >= 5 ? 4 : p.box)) : 0;
-    return `<div class="w"><button class="spk" onclick="say(${esc(JSON.stringify(c.no))})">🔊</button>
+    return `<div class="w">${speakBtn(c.no)}
       <div class="grow"><div class="no">${esc(c.no)}</div><div class="muted small">${esc(c.fr)}</div></div>
       <div class="dots ${p.box >= 5 ? 'm' : ''}">${[0, 1, 2, 3].map(i => `<i class="${i < filled ? 'on' : ''}"></i>`).join('')}</div></div>`;
   }).join('');
@@ -573,14 +589,17 @@ function renderSession() {
   $('#app').innerHTML = `<div class="session">${head}${it ? reaction + body(it) : summary()}</div>`;
   const f = $('#answer'); if (f && !s.state.result) setTimeout(() => f.focus(), 50);
 }
-function speakBtn(text, small) { return `<button class="spk" onclick="event.stopPropagation();say(${esc(JSON.stringify(text))})">🔊</button>`; }
+const SPK = '<svg class="spk-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5z"/><path class="o" d="M15.3 9.2a4 4 0 0 1 0 5.6M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
+// text : un texte, ou plusieurs lus à la suite (le mot et sa phrase d'exemple).
+function speakBtn(text) { return `<button class="spk" aria-label="Écouter" onclick="event.stopPropagation();say(${esc(JSON.stringify(text))})">${SPK}</button>`; }
+// Un seul haut-parleur par carte : il lit le mot, puis la phrase d'exemple une fois qu'elle est affichée.
 function promptCard(it, withAnswer) {
-  const p = promptOf(it), pl = promptLang(it);
+  const p = promptOf(it), pl = promptLang(it), ex = withAnswer ? it.card.ex : '';
   let h = `<div class="card prompt"><div class="lang">${pl === NO ? 'Norvégien' : 'Français'}</div>
-    <div class="word">${esc(p)} ${pl === NO ? speakBtn(p) : ''}</div>`;
+    <div class="word">${esc(p)} ${pl === NO ? speakBtn([p, ex]) : ''}</div>`;
   if (withAnswer) {
-    h += `<div class="answer">${esc(answerOf(it))} ${answerLang(it) === NO ? speakBtn(answerOf(it)) : ''}</div>`;
-    if (it.card.ex) h += `<div class="ex">${esc(it.card.ex)} ${speakBtn(it.card.ex)}</div>${it.card.exFr ? `<div class="exfr">${esc(it.card.exFr)}</div>` : ''}`;
+    h += `<div class="answer">${esc(answerOf(it))} ${answerLang(it) === NO ? speakBtn([answerOf(it), ex]) : ''}</div>`;
+    if (it.card.ex) h += `<div class="ex">${esc(it.card.ex)}</div>${it.card.exFr ? `<div class="exfr">${esc(it.card.exFr)}</div>` : ''}`;
   }
   return h + '</div>';
 }
@@ -605,7 +624,7 @@ function body(it) {
   // Écrire / dictée
   const listening = s.mode === 'listening', expected = listening ? dictation(it) : answerOf(it), sentence = dictSentence(it);
   const top = listening
-    ? `<div class="card prompt"><div class="listen"><button onclick="say(${esc(JSON.stringify(expected))})">🔊</button><button class="slow" onclick="say(${esc(JSON.stringify(expected))}, true)">🐢</button></div>
+    ? `<div class="card prompt"><div class="listen"><button aria-label="Écouter" onclick="say(${esc(JSON.stringify(expected))})">${SPK}</button><button class="slow" onclick="say(${esc(JSON.stringify(expected))}, true)">Lent</button></div>
        <div class="muted">${sentence ? 'Écris la phrase que tu entends' : 'Écris ce que tu entends'}</div>${st.result ? `<div class="answer${sentence ? ' sentence' : ''}">${esc(expected)}</div>${sentence ? `${it.card.exFr ? `<div class="exfr">${esc(it.card.exFr)}</div>` : ''}<div class="exfr"><b>${esc(it.card.no)}</b> · ${esc(it.card.fr)}</div>` : `<div class="exfr">${esc(it.card.fr)}</div>`}` : ''}</div>`
     : promptCard(it, false);
   const cls = !st.result ? '' : st.result === 'exact' ? 'good' : st.result === 'wrong' ? 'bad' : 'near';

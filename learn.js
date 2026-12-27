@@ -199,17 +199,18 @@ function renderLearn() {
   $('#app').innerHTML = `<div class="session">${head}${reaction}${body}</div>`;
 }
 function learnCard(q, withAnswer) {
-  const p = lPrompt(q);
+  // La phrase d'exemple n'est lue qu'une fois affichée (réponse retournée, ou écrite).
+  const p = lPrompt(q), ex = withAnswer || learn.st.result ? q.card.ex : '';
   let h = `<div class="card prompt"><div class="lang">${q.rev ? 'Norvégien' : 'Français'}</div>
-    <div class="word">${esc(p)} ${q.rev ? speakBtn(p) : ''}</div>`;
+    <div class="word">${esc(p)} ${q.rev ? speakBtn([p, ex]) : ''}</div>`;
   if (withAnswer) {
-    h += `<div class="answer">${esc(lAnswer(q))} ${q.rev ? '' : speakBtn(lAnswer(q))}</div>`;
-    if (q.card.ex) h += `<div class="ex">${esc(q.card.ex)} ${speakBtn(q.card.ex)}</div>${q.card.exFr ? `<div class="exfr">${esc(q.card.exFr)}</div>` : ''}`;
+    h += `<div class="answer">${esc(lAnswer(q))} ${q.rev ? '' : speakBtn([lAnswer(q), ex])}</div>`;
+    if (q.card.ex) h += `<div class="ex">${esc(q.card.ex)}</div>${q.card.exFr ? `<div class="exfr">${esc(q.card.exFr)}</div>` : ''}`;
   }
   return h + '</div>';
 }
 function learnFeedback(ok, q, note) {
-  const L = learn, spk = q.rev ? '' : ' ' + speakBtn(lAnswer(q));
+  const L = learn, spk = q.rev ? '' : ' ' + speakBtn([lAnswer(q), L.st.result ? q.card.ex : '']);
   return `<div class="bubble"><img src="${L.face}" alt=""><div class="txt"><b>${esc(L.excl)}</b>${note ? `<span class="note">${esc(note)}</span><br>` : ''}
     ${ok ? `« ${esc(lAnswer(q))} »${spk} – det er riktig.` : `Husk: « ${esc(lAnswer(q))} »${spk}. Ordet kommer igjen litt senere.`}</div></div>`;
 }
@@ -236,7 +237,7 @@ function learnBody(q) {
   if (!st.result) return h + `<div class="actions"><button class="secondary" onclick="learnCheck(true)">Je ne sais pas</button><button class="primary" onclick="learnCheck()">Vérifier</button></div>`;
   const ok = st.result !== 'wrong';
   h += learnFeedback(ok, q, NOTE[st.result]);
-  if (q.card.ex) h += `<div class="card prompt" style="padding:14px"><div class="ex" style="margin:0">${esc(q.card.ex)} ${speakBtn(q.card.ex)}</div>${q.card.exFr ? `<div class="exfr">${esc(q.card.exFr)}</div>` : ''}</div>`;
+  if (q.card.ex) h += `<div class="card prompt" style="padding:14px"><div class="ex" style="margin:0">${esc(q.card.ex)}</div>${q.card.exFr ? `<div class="exfr">${esc(q.card.exFr)}</div>` : ''}</div>`;
   if (!ok && !st.giveUp) return h + `<div class="actions"><button class="secondary" onclick="learnAmend()">J'avais juste</button><button class="primary" onclick="learnNext()">Continuer</button></div>`;
   return h + cont;
 }

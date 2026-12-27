@@ -1,5 +1,5 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v10';
+const CACHE = 'norske-min-v11';
 const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
   'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png'];
 self.addEventListener('install', e => {
