@@ -1,7 +1,9 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v14';
+const CACHE = 'norske-min-v15';
 const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
-  'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png', 'img/jeu-foss.png'];
+  'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png', 'img/jeu-foss.png',
+  // Un compagnon par jour : tous prêts, même hors ligne.
+  ...['leif', 'astrid', 'bjorn', 'sigrid'].flatMap(n => ['amoureux', 'choque', 'cool', 'coquin', 'dort', 'gourmand', 'neutre', 'pleure', 'reflechit', 'rire', 'surpris'].map(e => `img/${n}-${e}.png`))];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -80,14 +80,71 @@ function learnStatus(key) {
 }
 
 // ───────── Tuiles
+// L'activité à reprendre : la dernière commencée et pas finie, quelle qu'elle soit. « Apprendre » est partagé avec le Mac ;
+// les séances, les jeux et la grammaire interrompus sont gardés sur cet appareil, un de chaque sorte.
+let PAUSED = {};
+try { PAUSED = JSON.parse(localStorage.getItem('nm.paused') || '{}'); } catch (e) { /* illisible : on repart de rien */ }
+function setPaused(kind, x) {
+  if (!x && !PAUSED[kind]) return;
+  if (x) PAUSED[kind] = { ...x, at: new Date().toISOString(), day: dayKey() }; else delete PAUSED[kind];
+  try { localStorage.setItem('nm.paused', JSON.stringify(PAUSED, (k, v) => v instanceof Set ? { $set: [...v] } : v)); } catch (e) { /* mémoire pleine */ }
+}
+/** Une copie de ce qui était gardé ; reprise un autre jour, l'activité compte aussi pour ce jour-là. */
+function getPaused(kind) {
+  const x = JSON.parse(JSON.stringify(PAUSED[kind], (k, v) => v instanceof Set ? { $set: [...v] } : v), (k, v) => v && v.$set ? new Set(v.$set) : v);
+  if (x.day !== dayKey()) x.a.counted = false;
+  return x;
+}
+function keepSession() {
+  const s = session, n = s.grades.length; if (!n) return;
+  setPaused('session', n < s.queue.length && { a: s, n, total: s.queue.length });
+}
+function keepGram() {
+  const g = gram, n = g.results.length; if (!n) return;
+  setPaused('gram', n < g.queue.length && { a: { ...g, l: g.l.id, level: g.level.id, queue: g.queue.map(e => e.id) }, n, total: g.queue.length });
+}
+function keepGame() {
+  const g = game; if (g.empty) return;
+  let n, total, begun;
+  if (g.kind === 'crossword') { n = g.done.size; total = g.x.entries.length; begun = Object.keys(g.fill).length; }
+  else {
+    const over = g.i < g.items.length && (g.kind === 'mystery' ? g.result : g.state === 'right' || g.state === 'shown');
+    n = g.i + (over ? 1 : 0); total = g.items.length;
+    begun = n || g.hints || g.tries || (g.kind === 'mystery' ? g.used.length > (GLEVELS[g.level].first ? 1 : 0) || g.left < GLEVELS[g.level].lives : g.kind === 'sentence' ? g.placed.length > 1 : g.placed.some(Boolean));
+  }
+  if (begun) setPaused('game', n < total && { a: g, n, total, deck: PREFS.gDeck || '' });
+}
+const RESUME = {
+  session() { session = getPaused('session').a; view = { name: 'session' }; },
+  gram() {
+    const a = getPaused('gram').a, l = lessonOf(a.l);
+    gram = { ...a, l, level: GRAM_LEVELS.find(v => v.id === a.level), queue: a.queue.map(id => l.items.find(e => e.id === id)) };
+    view = { name: 'gram' };
+  },
+  game() { const x = getPaused('game'); PREFS.gDeck = x.deck; savePrefs(); game = { ...x.a, panel: false }; view = { name: 'game', deck: x.deck }; },
+};
+function resume(kind) { stopVoice(); RESUME[kind](); render(); window.scrollTo(0, 0); }
+/** La dernière activité pas finie : { at, icon, name, sub, n, total, pct, go }, ou null. */
+function lastUnfinished() {
+  const list = [], p = lastLearn(), title = id => learnTitle(id || 'all');
+  if (p) list.push({ at: p.updated, icon: '🎓', name: 'Apprendre', sub: title(p.key), done: `${lpLearned(p)}/${lpTotal(p)} acquis`, pct: Math.round(lpFraction(p) * 100), go: `openLearn('${p.key}')` });
+  const ids = new Set(S.decks.flatMap(d => d.cards.map(c => c.id))), here = cards => cards.every(c => ids.has(c.id));
+  const add = (kind, unit, x) => { const { at, n, total } = PAUSED[kind]; list.push({ at, done: `${n}/${total} ${unit}`, pct: Math.round(100 * n / total), go: `resume('${kind}')`, ...x }); };
+  const s = PAUSED.session, g = PAUSED.gram, j = PAUSED.game;
+  if (s && here(s.a.queue.map(x => x.card))) { const m = MODES.find(m => m.id === s.a.mode); add('session', 'mots', { icon: m.icon, name: m.title, sub: title(s.a.deckId) }); }
+  const l = g && lessonOf(g.a.l);
+  if (l && g.a.queue.every(id => l.items.some(e => e.id === id))) add('gram', 'phrases', { icon: gramLook(l)[0], name: l.title, sub: `Grammaire, niveau ${GRAM_LEVELS.find(v => v.id === g.a.level).title.toLowerCase()}` });
+  if (j && here(j.a.kind === 'crossword' ? j.a.x.entries.map(e => e.w.card) : j.a.items.map(x => x.card)))
+    add('game', j.a.kind === 'crossword' || (j.a.kind === 'mystery' && !j.a.phrase) ? 'mots' : 'phrases', { icon: '🎲', name: GKINDS[j.a.kind].place, sub: `${j.a.phrase ? 'Phrase mystère' : GKINDS[j.a.kind].title} · ${j.deck ? title(j.deck) : 'Mots à réviser'}` });
+  return list.sort((a, b) => new Date(b.at) - new Date(a.at))[0] || null;
+}
 function resumeTile() {
-  const p = lastLearn(); if (!p) return '';
-  const pct = Math.round(lpFraction(p) * 100);
-  return `<button class="card resume" onclick="openLearn('${p.key}')">
-    <div class="row"><span class="play">▶</span><div class="grow"><div class="name">Reprendre la série</div>
-      <div class="muted small">${esc(learnTitle(p.key))} · ${lpLearned(p)}/${lpTotal(p)} mots acquis</div></div>
-      <span class="pct">${pct} %</span></div>
-    <div class="track"><i style="width:${pct}%"></i></div></button>`;
+  const x = lastUnfinished(); if (!x) return '';
+  return `<button class="card resume" onclick="${x.go}">
+    <div class="row"><span class="play">▶</span><div class="grow"><div class="kick">À terminer</div><div class="name">${x.icon} ${esc(x.name)}</div>
+      <div class="muted small">${esc(x.sub)}</div></div>
+      <span class="pct">${x.pct} %<small>${x.done}</small></span></div>
+    <div class="track"><i style="width:${x.pct}%"></i></div></button>`;
 }
 function learnTile(key) {
   const st = learnStatus(key);

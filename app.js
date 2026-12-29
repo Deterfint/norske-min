@@ -189,7 +189,9 @@ const LINES = {
 };
 const EXPR = { happy: ['rire', 'amoureux', 'gourmand', 'cool'], oops: ['surpris', 'choque'], tip: ['neutre', 'coquin'], cool: ['cool'], sleepy: ['dort'], sad: ['pleure'], love: ['amoureux'], thinking: ['reflechit'], neutral: ['neutre'] };
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const prefix = () => ({ sigrid: 'sigrid', bjorn: 'bjorn', astrid: 'astrid' }[S.meta.companion] || 'leif');
+// Un compagnon différent chaque jour, chacun son tour.
+const CREW = ['leif', 'astrid', 'bjorn', 'sigrid'];
+function prefix() { const d = new Date(); return CREW[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY) % CREW.length]; }
 const face = mood => `img/${prefix()}-${pick(EXPR[mood] || EXPR.neutral)}.png`;
 
 // ───────── Couleurs (palette choisie sur le Mac)
@@ -419,7 +421,7 @@ function homeView() {
       <div class="muted small">${list.length} liste${list.length > 1 ? 's' : ''}</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
       <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
   }).join('');
-  const waiting = OUT.filter(x => x.kind === 'event' && x.data.reviewed).length, acts = todayActs();
+  const waiting = OUT.filter(x => x.kind === 'event' && x.data.reviewed).length, acts = todayActs(), rate = rateOf(S.decks.flatMap(d => d.cards));
   return `
     <div class="hero">
       <img src="${face(mood)}" alt="">
@@ -427,9 +429,10 @@ function homeView() {
       ${ringSVG(done, goal)}
     </div>
     <div class="stats">
-      <div class="card stat"><b>${S.meta.streak || 0}</b><span>jours de suite</span></div>
-      <div class="card stat"><b>${rateOf(S.decks.flatMap(d => d.cards))} %</b><span>de réussite</span></div>
-      <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''} du jour</span></div>
+      <div class="card stat"><b>${S.meta.streak || 0}</b><span>série</span></div>
+      <div class="card stat gauge"><i style="--f:${rate}%"></i><div><b>${rate}<small>%</small></b><span>réussite</span></div></div>
+      <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
+      ${trendTile()}
     </div>
     ${resumeTile()}
     <div class="home-games">${S.decks.length ? vocabTile(due) + gamesTile('') : ''}${grammarTile()}</div>
@@ -441,6 +444,34 @@ function homeView() {
       <br><button onclick="sync()">Synchroniser</button></div>`;
 }
 let showAll = false;
+// Tendance (même calcul que sur le Mac) : les 7 derniers jours comparés aux 7 précédents, sur les mots, les listes et la réussite.
+function dayFigures() {      // jour → { words, correct, decks } ; l'historique vient du Mac, plus les réponses qu'il n'a pas encore lues
+  const out = {};
+  for (const [k, [words, correct, decks]] of Object.entries(S.meta.days || {})) out[k] = { words, correct, decks: new Set(decks) };
+  for (const e of [...S.events, ...OUT.filter(x => x.kind === 'event').map(x => x.data)]) {
+    const d = out[e.day] = out[e.day] || { words: 0, correct: 0, decks: new Set() };
+    d.words += e.reviewed; d.correct += e.correct; if (e.deck && e.reviewed) d.decks.add(e.deck);
+  }
+  return out;
+}
+function trend() {
+  const all = dayFigures(), week = from => {
+    const t = { words: 0, correct: 0, decks: new Set() };
+    for (let i = from; i < from + 7; i++) {
+      const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i);
+      const x = all[dayKey(d)]; if (x) { t.words += x.words; t.correct += x.correct; x.decks.forEach(k => t.decks.add(k)); }
+    }
+    return t;
+  };
+  const a = week(7), b = week(0); if (!a.words) return null;
+  const sense = (d, limit) => d >= limit ? 1 : d <= -limit ? -1 : 0, pct = t => Math.round(100 * Math.min(1, t.correct / t.words));
+  return Math.sign(sense((b.words - a.words) / a.words * 100, 5) + sense(b.decks.size - a.decks.size, 1) + (b.words && !isNaN(a.correct + b.correct) ? sense(pct(b) - pct(a), 2) : 0));
+}
+function trendTile() {
+  const t = trend(), look = t == null ? ['var(--muted)', 'Encore trop tôt pour comparer', 0] : t > 0 ? ['var(--c2)', 'En hausse', -45] : t < 0 ? ['var(--c0)', 'En baisse', 45] : ['var(--c1)', 'Stable', 0];
+  return `<div class="card stat trend" role="img" aria-label="Tendance : ${look[1]}"><svg viewBox="0 0 32 32" style="color:${look[0]}"><circle cx="16" cy="16" r="16" fill="currentColor"/>
+    <path transform="rotate(${look[2]} 16 16)" d="${t == null ? 'M10 16h.01M16 16h.01M22 16h.01' : 'M8.5 16h15M17.5 10l6 6-6 6'}"/></svg><span>tendance</span></div>`;
+}
 // Jauges d'une liste : 5 fois dans la journée = pleine ; tous les mots vus dans la journée = pleine ; 100 % de réussite = pleine.
 const FULL_TIMES = 5;
 const rateColor = r => r >= 80 ? 'var(--green)' : r >= 60 ? 'var(--yellow)' : 'var(--orange)';
@@ -609,6 +640,7 @@ const GCOL = { 1: 'var(--red)', 2: 'var(--orange)', 3: 'var(--yellow)', 4: 'var(
 const barColor = g => GCOL[g === 3 && session.mode !== 'cards' ? 4 : g];
 function renderSession() {
   const s = session, it = item(), n = Math.max(s.queue.length, s.grades.length, 1);
+  keepSession();
   const bar = Array.from({ length: n }, (_, i) => `<i style="${i < s.grades.length ? 'background:' + barColor(s.grades[i]) : ''}"></i>`).join('');
   const head = `<div class="row"><button class="close" onclick="closeSession()">✕</button><div class="bar">${bar}</div>
     <span class="muted small">${Math.min(s.i + 1, s.queue.length)}/${s.queue.length}</span></div>`;

@@ -156,6 +156,7 @@ const gOops = () => pick(['Uff da!', 'Oi oi oi…', 'Nesten!']);
 // ───────── Cadre commun : en-tête, réglages, compagnon
 function renderGame() {
   const g = game, K = GKINDS[g.kind];
+  keepGame();
   const n = g.empty ? '' : g.kind === 'crossword' ? `${g.done.size}/${g.x.entries.length}` : g.i < g.items.length ? `${g.i + 1}/${g.items.length}` : '';
   const main = g.empty ? gEmpty() : g.kind !== 'crossword' && g.i >= g.items.length ? gEnd() : { crossword: crossView, sentence: sentView, mystery: mystView, gap: gapView }[g.kind]();
   $('#app').innerHTML = `<div class="game" style="--k:${K.color}">

@@ -176,6 +176,7 @@ function typeChar(c) {
 
 function renderGram() {
   const g = gram, e = gramItem(), n = Math.max(g.queue.length, 1);
+  keepGram();
   const bar = Array.from({ length: n }, (_, i) => `<i style="${i < g.results.length ? `background:var(--${g.results[i] ? 'green' : 'red'})` : ''}"></i>`).join('');
   $('#app').innerHTML = `<div class="session gr-session" style="--k:${g.level.color}">
     <div class="row"><button class="close" onclick="closeGram()" aria-label="Fermer">✕</button><div class="bar">${bar}</div><span class="muted small">${Math.min(g.i + 1, n)}/${n}</span></div>
