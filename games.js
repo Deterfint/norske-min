@@ -126,8 +126,9 @@ function startGame(kind) {
   if (kind === 'crossword') {
     let words = gWords(decks, 2, 10);
     if (PREFS.gNorsk) { const d = words.filter(w => gDefinition(w.card, w.word)); if (d.length >= L.cross[0] * 2) words = d; }
-    g.x = crossBuild(gPart(words, level, L.cross[0] * 2), L.cross);
-    if (g.x) crossInit(g); else g.empty = true;
+    const a = crossArrange(gPart(words, level, L.cross[0] * 2), PREFS.gGrids || []);
+    g.x = crossBuild(a.words, L.cross, a.age);
+    if (g.x) { crossInit(g); PREFS.gGrids = [g.x.entries.map(e => e.w.word), ...(PREFS.gGrids || [])].slice(0, GRIDS); savePrefs(); } else g.empty = true;
   } else if (kind === 'sentence') {
     g.items = gSentences(decks, 6, level); g.i = 0; g.empty = !g.items.length;
     if (!g.empty) sentDeal(g);
@@ -178,6 +179,7 @@ function gPanel() {
     ${g.kind === 'gap' ? gSeg([[false, 'Écrite'], [true, 'Lue']], !!PREFS.gHeard, 'gSetHeard') : ''}
     ${g.kind === 'mystery' ? gSeg([[false, 'Mot'], [true, 'Phrase']], !!PREFS.gPhrase, 'gSetPhrase') : ''}
     ${g.kind === 'crossword' ? gSeg([[false, 'Traduction'], [true, 'Définition']], !!PREFS.gNorsk, 'gSetNorsk') : ''}
+    ${g.kind === 'crossword' ? `<div class="actions"><button class="secondary" onclick="startGame('crossword')">Nouvelle grille</button></div>` : ''}
     <div class="muted small">${g.kind === 'crossword' ? 'Changer de mots ou de niveau' : 'Changer un réglage'} commence une nouvelle partie.</div></div>`;
 }
 function gSet(k, v) { PREFS[k] = v; savePrefs(); startGame(game.kind); }
@@ -195,7 +197,7 @@ function gEnd() {
   return `<div class="summary"><img src="${face(g.found * 5 >= n * 4 ? 'cool' : 'happy')}" alt=""><h1>${what} sur ${n}</h1>
     <p class="muted">Tes réponses comptent dans ta progression.</p>${gAgain(up)}</div>`;
 }
-const gAgain = up => `<div class="actions"><button class="${up ? 'secondary' : 'primary'}" onclick="startGame(game.kind)">Rejouer</button>${up ? `<button class="primary" onclick="gSetLevel('${up}')">Niveau ${GLEVELS[up].title.toLowerCase()}</button>` : ''}</div>`;
+const gAgain = up => `<div class="actions"><button class="${up ? 'secondary' : 'primary'}" onclick="startGame(game.kind)">${game.kind === 'crossword' ? 'Nouvelle grille' : 'Rejouer'}</button>${up ? `<button class="primary" onclick="gSetLevel('${up}')">Niveau ${GLEVELS[up].title.toLowerCase()}</button>` : ''}</div>`;
 function gHint() { ({ crossword: crossHint, sentence: sentHint, mystery: mystHint, gap: gapHint })[game.kind](); renderGame(); }
 
 const GROWS = ['qwertyuiopå', 'asdfghjkløæ', 'zxcvbnm'];
@@ -505,12 +507,23 @@ function gapView() {
 // ───────── Langhuset : fabrication de la grille (même méthode que sur le Mac)
 const cellKey = (r, c) => r * 100 + c;
 const entryCells = e => e.ls.map((_, i) => cellKey(e.r + (e.down ? i : 0), e.c + (e.down ? 0 : i)));
-function crossBuild(words, [target, rows, cols]) {
+/** D'abord les mots absents des dernières grilles, avec un mot jamais travaillé sur quatre ; puis les autres, les plus anciens en tête. */
+const GRIDS = 5;
+function crossArrange(words, recent) {
+  const age = new Map(), out = [];
+  recent.slice(0, GRIDS).forEach((g, i) => g.forEach(w => { if (!age.has(w)) age.set(w, GRIDS - i); }));
+  const fresh = words.filter(w => !age.has(w.word)), isNew = w => !prog(w.card.id).reviews;
+  const known = fresh.filter(w => !isNew(w)), news = fresh.filter(isNew);
+  while (known.length || news.length) out.push(!known.length || (out.length % 4 === 3 && news.length) ? news.shift() : known.shift());
+  return { words: [...out, ...words.filter(w => age.has(w.word)).sort((a, b) => age.get(a.word) - age.get(b.word))], age };
+}
+function crossBuild(words, [target, rows, cols], age = new Map()) {
+  const old = w => age.get(w.word) || 0;
   if (words.length < 2) return null;
   let best = [], score = -1;
   for (let t = 0; t < 120; t++) {
-    const g = crossTry(shuffle(words.slice(0, Math.min(words.length, 24 + Math.floor(t / 3)))), target, rows, cols);
-    const cells = g.flatMap(entryCells), s = g.length * 10 + 2 * (cells.length - new Set(cells).size);
+    const g = crossTry(shuffle(words.slice(0, Math.min(words.length, 24 + Math.floor(t / 3)))).sort((a, b) => old(a) - old(b)), target, rows, cols);
+    const cells = g.flatMap(entryCells), s = g.length * 10 + 2 * (cells.length - new Set(cells).size) - g.reduce((n, e) => n + old(e.w), 0);
     if (s > score) { best = g; score = s; }
     if (best.length >= target && t > 30) break;
   }
