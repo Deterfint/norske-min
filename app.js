@@ -386,6 +386,17 @@ function ringSVG(done, goal) {
 }
 const dueCount = d => d.cards.filter(c => isDue(prog(c.id))).length;
 const greeting = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen!' : h < 18 ? 'Hei!' : 'God kveld!'; };
+/** La série vient d'augmenter : le reflet passe une seule fois. S'il est coupé par un nouvel affichage, il reprend où il en était. */
+let streakAt = 0;
+function streakShine() {
+  const n = S.meta.streak || 0, seen = localStorage.getItem('nm.streakSeen');
+  if (!document.hidden && String(n) !== seen) {
+    if (seen !== null && n > +seen) streakAt = Date.now();
+    localStorage.setItem('nm.streakSeen', n);
+  }
+  const t = Date.now() - streakAt;
+  return t < 3600 ? ` up" style="--t:-${t}ms` : '';
+}
 function homeView() {
   const done = todayDone(), goal = S.meta.goal || 20, due = S.decks.reduce((a, d) => a + dueCount(d), 0);
   const mood = done >= goal ? 'cool' : done > 0 ? 'happy' : 'tip';
@@ -433,7 +444,7 @@ function homeView() {
       ${ringSVG(done, goal)}
     </div>
     <div class="stats">
-      <div class="card stat"><b>${S.meta.streak || 0}</b><span>série</span></div>
+      <div class="card stat${streakShine()}"><b>${S.meta.streak || 0}<small>J</small></b><span>série</span></div>
       <div class="card stat gauge"><i style="--f:${rate}%"></i><div><b>${rate}<small>%</small></b><span>réussite</span></div></div>
       <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
       ${trendTile()}
