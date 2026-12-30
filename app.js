@@ -445,16 +445,45 @@ function ringSVG(done, goal) {
 }
 const dueCount = d => d.cards.filter(c => isDue(prog(c.id))).length;
 const greeting = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen!' : h < 18 ? 'Hei!' : 'God kveld!'; };
-/** La série vient d'augmenter : le reflet passe une seule fois. S'il est coupé par un nouvel affichage, il reprend où il en était. */
+/** La série vient d'augmenter : le compteur tourne une seule fois. S'il est coupé par un nouvel affichage, il reprend où il en était. */
+const WHEEL_MS = 3200;
 let streakAt = 0;
-function streakShine() {
+function streakWheel() {
   const n = S.meta.streak || 0, seen = localStorage.getItem('nm.streakSeen');
   if (!document.hidden && String(n) !== seen) {
-    if (seen !== null && n > +seen) streakAt = Date.now();
+    if (seen !== null && n > +seen) streakAt = Date.now() + 400;
     localStorage.setItem('nm.streakSeen', n);
   }
-  const t = Date.now() - streakAt;
-  return t < 3600 ? ` up" style="--t:-${t}ms` : '';
+  if (Date.now() - streakAt < WHEEL_MS) requestAnimationFrame(() => { const el = $('#streak'); if (el) wheel(el, streakAt); });
+  return n;
+}
+/** Série : les nombres défilent comme sur un cylindre ; on voit celui d'avant et celui d'après. */
+function wheel(el, t0 = streakAt = Date.now()) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cancelAnimationFrame(el._w); el.querySelectorAll('.wheel').forEach(x => x.remove());
+  const num = el.querySelector('b').firstChild, n = +num.data; if (!n) return;
+  const box = document.createElement('div'), m = document.createRange(); box.className = 'wheel'; m.selectNodeContents(num);
+  const q = m.getBoundingClientRect(), z = el.getBoundingClientRect(), dx = q.left + q.width / 2 - z.left - z.width / 2;
+  const step = () => {
+    if (!el.isConnected) return;
+    const f = (Date.now() - t0) / WHEEL_MS;
+    if (f >= 1) { box.remove(); el.classList.remove('turning'); return; }
+    if (f >= 0) { if (!box.isConnected) { el.append(box); el.classList.add('turning'); } el.style.setProperty('--j', Math.max(0, (f - .86) / .14)); box.innerHTML = wheelFrame(n, f, dx); }
+    el._w = requestAnimationFrame(step);
+  };
+  step();
+}
+/** Une image du compteur, f allant de 0 à 1 (mêmes calculs que StreakWheel sur le Mac). */
+function wheelFrame(n, f, dx) {
+  const from = Math.max(0, n - 8), g = Math.min(1, f / .68), v = from + (n - from) * (1 - (1 - g) ** 3);
+  const sides = Math.min(1, f / .06, (1 - f) / .14), e = Math.max(0, (f - .82) / .18), end = e * e * (3 - 2 * e);
+  let h = '';
+  for (let k = Math.max(0, Math.ceil(v - 2)); k <= v + 2; k++) {
+    const d = k - v, a = Math.abs(d), t = d * .68, s = 1 - .42 * Math.min(1, a);
+    const o = (a < 1 ? 1 - .55 * a : .45 * (2 - a)) * (k === n && g === 1 ? 1 : sides);
+    h += `<em style="opacity:${o.toFixed(3)};transform:translate(-50%,-50%) translateX(${(47 * Math.sin(t) + (k === n ? dx * end : 0)).toFixed(2)}px) scale(${(s * Math.cos(t)).toFixed(3)},${s.toFixed(3)})">${k}</em>`;
+  }
+  return h;
 }
 function homeView() {
   const done = todayDone(), goal = S.meta.goal || 20, due = S.decks.reduce((a, d) => a + dueCount(d), 0);
@@ -470,7 +499,7 @@ function homeView() {
       ${ringSVG(done, goal)}
     </div>
     <div class="stats">
-      <div class="card stat${streakShine()}" onclick="playStat(this,'up',3400)"><b>${S.meta.streak || 0}<small>J</small></b><span>série</span></div>
+      <div class="card stat" id="streak" onclick="wheel(this)"><b>${streakWheel()}<small>J</small></b><span>série</span></div>
       <div class="card stat gauge" onclick="playStat(this,'fill',2600)"><i style="--f:${rate}%"></i><div><b>${rate}<small>%</small></b><span>réussite</span></div></div>
       <div class="card stat" onclick="playStat(this,'roll',2900)"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
       ${trendTile()}

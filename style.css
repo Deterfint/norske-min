@@ -36,13 +36,10 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .stat b { display: block; font-size: 24px; font-weight: 800; }
 .stat span { font-size: 12px; color: var(--muted); }
 .stat small { font-size: 13px; margin-left: 1px; }
-/* La série a augmenté : un reflet doré traverse le nombre, qui grossit brièvement comme sous une loupe. */
-@media (prefers-reduced-motion: no-preference) {
-  .stat.up b { color: transparent; background: linear-gradient(105deg, var(--ink) 42%, var(--c1) 48%, #f6d58a 50%, var(--c1) 52%, var(--ink) 58%) 100% 0 / 320% 100%; -webkit-background-clip: text; background-clip: text;
-    animation: shine 1.5s calc(.4s + var(--t)) 2 ease-in-out both, lens 1.5s calc(.4s + var(--t)) 2 ease-in-out both; }
-}
-@keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@keyframes lens { 0%, 22%, 78%, 100% { transform: none; } 50% { transform: scale(1.28); } }
+/* Série : le compteur rotatif, par-dessus le nombre. */
+.wheel { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.wheel em { position: absolute; left: 50%; top: 27px; font-size: 24px; font-weight: 800; font-style: normal; line-height: 1; color: var(--ink); }
+.stat.turning b { color: transparent; } .stat.turning small { color: var(--ink); opacity: var(--j); }
 .stat.gauge { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .gauge i { position: relative; width: 8px; height: 42px; flex: none; border-radius: 8px; background: var(--line); overflow: hidden; }
 .gauge i::after { content: ''; position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(to top, var(--c0), var(--c2)); clip-path: inset(calc(100% - var(--f)) 0 0 0 round 8px); }
