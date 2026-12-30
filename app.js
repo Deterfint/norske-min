@@ -400,7 +400,7 @@ function homeView() {
       <div class="muted small">${d.cards.length} mots</div></span>
       ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
   };
-  // Les 5 listes travaillées le plus récemment, avec leurs chiffres.
+  // Une liste avec ses chiffres : les 3 dernières travaillées, puis les 3 au taux de réussite le plus bas.
   const recentBtn = ({ d, st }) => {
     const n = dueCount(d);
     return `<button class="card recent" onclick="go({name:'deck',id:'${d.id}'})">
@@ -408,8 +408,12 @@ function homeView() {
         ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></div>
       ${deckGauges(st, d.cards.length)}</button>`;
   };
-  const recent = S.decks.map(d => ({ d, st: deckStats(d) })).filter(x => x.st.last).sort((a, b) => b.st.last - a.st.last).slice(0, 5);
-  const shown = new Set(recent.map(x => x.d.id)), rest = S.decks.filter(d => !shown.has(d.id));
+  const worked = S.decks.map(d => ({ d, st: deckStats(d) })).filter(x => x.st.last);
+  const recent = [...worked].sort((a, b) => b.st.last - a.st.last).slice(0, 3);
+  // Avec moins de 10 réponses, un taux ne veut pas dire grand-chose : la liste n'est pas classée.
+  const weak = worked.map(x => ({ ...x, a: x.d.cards.reduce(([ok, n], c) => { const p = prog(c.id); return [ok + (p.correct || 0), n + (p.reviews || 0)]; }, [0, 0]) }))
+    .filter(x => x.a[1] >= 10 && x.a[0] < x.a[1]).sort((x, y) => x.a[0] / x.a[1] - y.a[0] / y.a[1]).slice(0, 3);
+  const shown = new Set([...recent, ...weak].map(x => x.d.id)), rest = S.decks.filter(d => !shown.has(d.id));
   const all = showAll || !recent.length;
   // Les autres, rangées dans leurs dossiers (comme sur le Mac) : un dossier repliable par nom.
   const folders = [...new Set(rest.map(d => d.folder || '').filter(Boolean))];
@@ -437,6 +441,7 @@ function homeView() {
     ${resumeTile()}
     <div class="home-games">${S.decks.length ? vocabTile(due) + gamesTile('') : ''}${grammarTile()}</div>
     ${recent.length ? `<h2>Dernières listes travaillées</h2>${recent.map(recentBtn).join('')}` : ''}
+    ${weak.length ? `<h2>Listes à renforcer</h2>${weak.map(recentBtn).join('')}` : ''}
     ${recent.length && rest.length ? `<button class="ghost see-all" onclick="showAll=!showAll;render()">${all ? 'Voir moins' : `Voir tout (${rest.length} autres listes)`}</button>` : ''}
     ${all ? `<h2>${recent.length ? 'Autres listes' : 'Mes listes'}</h2>${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}` : ''}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
