@@ -56,7 +56,7 @@ function learnLookup(key) {
   for (const d of decks) for (const c of d.cards) out[c.id] = { deck: d, card: c };
   return out;
 }
-const learnTitle = key => key === 'all' ? 'Toutes les listes' : ((d => d ? `${d.emoji ? d.emoji + ' ' : ''}${d.name}` : '')(S.decks.find(d => d.id === key)));
+const learnTitle = key => key === 'all' ? 'Toutes les listes' : ((d => d ? d.name : '')(S.decks.find(d => d.id === key)));
 function saveLearn(p) {
   S.learn[p.key] = p; saveState();
   OUT = OUT.filter(x => !(x.kind === 'learn' && x.id === p.key));

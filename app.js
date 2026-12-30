@@ -194,6 +194,56 @@ const CREW = ['leif', 'astrid', 'bjorn', 'sigrid'];
 function prefix() { const d = new Date(); return CREW[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY) % CREW.length]; }
 const face = mood => `img/${prefix()}-${pick(EXPR[mood] || EXPR.neutral)}.png`;
 
+// ───────── Icônes plates des listes (dessins : Support/icones-listes.py)
+// emoji enregistré dans la liste → [plein, trait, creux pleins, creux au trait, dessus] ; la couleur vient du thème.
+const LIST_ICONS = {
+  "🚀": ["<path d=\"M12 2c3.2 2.4 4.7 6 4.7 9.5L15.2 16.5H8.8L7.3 11.5C7.3 8 8.8 4.4 12 2z\"/><path d=\"M6.6 11.8 3.6 15.5v4l4-2.5zM17.4 11.8l3 3.7v4l-4-2.5z\"/><path d=\"M10 18h4l-2 4.2z\"/>", "", "<circle cx=\"12\" cy=\"9.5\" r=\"1.9\"/>", "", ""],
+  "⚡": ["<path d=\"M13.8 2 4.5 13.5h6L9.3 22l10.2-12.5h-6.7z\"/>", "", "", "", ""],
+  "🔥": ["<path d=\"M12.5 2c.6 4 6.2 6.2 6.2 12.3A6.7 6.7 0 0 1 12 21.5a6.7 6.7 0 0 1-6.7-7.2c0-2.8 1.5-4.5 2.7-6.1.3 1.7 1 2.6 2.1 3.1C9.8 7.8 10.5 4.5 12.5 2z\"/>", "", "<path d=\"M12 21.6c-1.8 0-3-1.2-3-2.9 0-1.8 1.6-2.7 2.7-4.6 1.8 1.5 3.3 2.8 3.3 4.6 0 1.7-1.2 2.9-3 2.9z\"/>", "", ""],
+  "💪": ["<rect x=\"1.3\" y=\"9.3\" width=\"2.2\" height=\"5.4\" rx=\"1\"/><rect x=\"4.4\" y=\"6\" width=\"3.6\" height=\"12\" rx=\"1.2\"/><rect x=\"7\" y=\"10.7\" width=\"10\" height=\"2.6\" rx=\"0\"/><rect x=\"16\" y=\"6\" width=\"3.6\" height=\"12\" rx=\"1.2\"/><rect x=\"20.5\" y=\"9.3\" width=\"2.2\" height=\"5.4\" rx=\"1\"/>", "", "", "", ""],
+  "🎯": ["<circle cx=\"12\" cy=\"12\" r=\"9.7\"/>", "", "", "<circle cx=\"12\" cy=\"12\" r=\"5.9\" stroke-width=\"2.2\"/>", ""],
+  "✨": ["<path d=\"M9.5 4.5c1 5.3 2.7 7 8 8-5.3 1-7 2.7-8 8-1-5.3-2.7-7-8-8 5.3-1 7-2.7 8-8z\"/><path d=\"M18.5 2c.5 2.5 1.3 3.3 3.8 3.8-2.5.5-3.3 1.3-3.8 3.8-.5-2.5-1.3-3.3-3.8-3.8 2.5-.5 3.3-1.3 3.8-3.8z\"/><path d=\"M19 15.5c.4 1.9 1 2.5 2.9 2.9-1.9.4-2.5 1-2.9 2.9-.4-1.9-1-2.5-2.9-2.9 1.9-.4 2.5-1 2.9-2.9z\"/>", "", "", "", ""],
+  "🗺": ["<path d=\"M2 6.2 8.2 3.5v14.8L2 21zM9.6 3.5l4.8 2.7V21l-4.8-2.7zM15.8 6.2 22 3.5v14.8L15.8 21z\"/>", "", "", "", ""],
+  "👨‍👩‍👧": ["<circle cx=\"7\" cy=\"5.8\" r=\"3\"/><circle cx=\"17\" cy=\"5.8\" r=\"3\"/><path d=\"M1.8 20v-5.3A4.7 4.7 0 0 1 6.5 10h1A4.7 4.7 0 0 1 12 13.3 4.7 4.7 0 0 1 16.5 10h1a4.7 4.7 0 0 1 4.7 4.7V20z\"/>", "", "<circle cx=\"12\" cy=\"13.3\" r=\"3.5\"/><path d=\"M6.8 22v-1a5.2 5.2 0 0 1 10.4 0v1z\"/>", "", "<circle cx=\"12\" cy=\"13.3\" r=\"2.2\"/><path d=\"M8.2 21.5v-.7a3.8 3.8 0 0 1 7.6 0v.7z\"/>"],
+  "🩺": ["<path d=\"M12 21.2C5 16.3 2 12.8 2 8.8A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 10 2.8c0 4-3 7.5-10 12.4z\"/>", "", "", "<path d=\"M2 12.2h6l1.8-3.2 2.9 6 1.7-2.8H22\"/>", ""],
+  "🏠": ["<path d=\"M11.2 2.9a1.2 1.2 0 0 1 1.6 0l9 7.9c.6.5.2 1.5-.6 1.5H19.5v7.4a1.3 1.3 0 0 1-1.3 1.3H5.8a1.3 1.3 0 0 1-1.3-1.3v-7.4H2.8c-.8 0-1.2-1-.6-1.5z\"/>", "", "<path d=\"M9.7 21.2v-6h4.6v6z\"/>", "", ""],
+  "🧹": ["<path d=\"M4.5 10.5h15v7a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5z\"/><path d=\"M4.2 9A7.8 4.6 0 0 1 19.8 9z\"/><circle cx=\"12\" cy=\"3.7\" r=\"1.5\"/>", "<path d=\"M4.5 13.5H2.3M19.5 13.5h2.2\"/>", "", "", ""],
+  "🍎": ["<path d=\"M12 8.2C10.5 7.2 9 6.8 7.7 7.1 5 7.7 3.6 10.2 3.8 13.2c.3 4 2.8 8.3 5.4 8.3 1.2 0 1.7-.6 2.8-.6s1.6.6 2.8.6c2.6 0 5.1-4.3 5.4-8.3.2-3-1.2-5.5-3.9-6.1C15 6.8 13.5 7.2 12 8.2z\"/><path d=\"M12.2 6.3c0-2.6 1.7-4.2 4.3-4.4 0 2.7-1.7 4.3-4.3 4.4z\"/>", "", "", "", ""],
+  "🍽": ["<path d=\"M15 2.5c3.3 1.2 4.5 5 4.5 10.8H17v7a1.2 1.2 0 0 1-2.4 0V2.9c0-.2.2-.4.4-.4z\"/>", "<path d=\"M4.8 3v4.2a3 3 0 0 0 6 0V3M7.8 3v17.5\"/>", "", "", ""],
+  "🛒": ["<path d=\"M5.6 8h12.8c.6 0 1 .4 1.1 1l1.1 11.2c.1.7-.4 1.3-1.1 1.3h-15c-.7 0-1.2-.6-1.1-1.3L4.5 9c.1-.6.5-1 1.1-1z\"/>", "<path d=\"M8.4 8.5V6.6a3.6 3.6 0 0 1 7.2 0v1.9\"/>", "", "<path d=\"M8.4 11.7a3.6 3.6 0 0 0 7.2 0\"/>", ""],
+  "👕": ["<path d=\"M8.4 3 2.7 5.6c-.6.3-.9 1-.6 1.6l1.7 3.7c.2.5.8.7 1.3.5L6.8 11v9.3c0 .7.5 1.2 1.2 1.2h8c.7 0 1.2-.5 1.2-1.2V11l1.7.4c.5.2 1.1 0 1.3-.5l1.7-3.7c.3-.6 0-1.3-.6-1.6L15.6 3a3.7 3.7 0 0 1-7.2 0z\"/>", "", "", "", ""],
+  "🚌": ["<rect x=\"3.5\" y=\"2.5\" width=\"17\" height=\"16\" rx=\"3\"/><rect x=\"5.3\" y=\"17\" width=\"3.4\" height=\"4.7\" rx=\"1.2\"/><rect x=\"15.3\" y=\"17\" width=\"3.4\" height=\"4.7\" rx=\"1.2\"/>", "", "<rect x=\"6\" y=\"6\" width=\"12\" height=\"5.5\" rx=\"0.8\"/><circle cx=\"7.6\" cy=\"15\" r=\"1.2\"/><circle cx=\"16.4\" cy=\"15\" r=\"1.2\"/>", "", ""],
+  "🧳": ["<rect x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2.5\"/><rect x=\"7\" y=\"19\" width=\"2.6\" height=\"3\" rx=\"1\"/><rect x=\"14.4\" y=\"19\" width=\"2.6\" height=\"3\" rx=\"1\"/>", "<path d=\"M9 7.5V3.3h6v4.2\"/>", "", "<path d=\"M9.5 10.3v6.4M14.5 10.3v6.4\"/>", ""],
+  "🏙": ["<path d=\"M2 21V10.5c0-.6.4-1 1-1h4.7V21zM9 21V3.5c0-.6.4-1 1-1h5c.6 0 1 .4 1 1V21zM17.3 21v-8.5H21c.6 0 1 .4 1 1V21z\"/>", "", "", "<path d=\"M12.5 6.5v.1M12.5 10.5v.1M12.5 14.5v.1M4.9 13v.1M4.9 17v.1M19.7 16.3v.1\"/>", ""],
+  "🌦": ["<circle cx=\"16.3\" cy=\"8\" r=\"3.7\"/>", "<path d=\"M16.3 1.9v.3M21.8 3.2l-.6.5M10.8 3.2l.6.5M22.3 8.7h.1\"/>", "<path d=\"M7 20.5a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 13a3.8 3.8 0 0 1-.5 7.5z\"/>", "<path d=\"M7 20.5a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 13a3.8 3.8 0 0 1-.5 7.5z\" stroke-width=\"2.6\"/>", "<path d=\"M7 20.5a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 13a3.8 3.8 0 0 1-.5 7.5z\"/>"],
+  "📅": ["<rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"17\" rx=\"2.8\"/>", "<path d=\"M7.5 2.5v3M16.5 2.5v3\"/>", "<rect x=\"13.5\" y=\"14\" width=\"4\" height=\"4\" rx=\"0.8\"/>", "<path d=\"M2.5 10h19\"/>", ""],
+  "⏳": ["<path d=\"M5.5 3.5h13v1.7c0 3.8-4.2 4.8-4.2 6.8s4.2 3 4.2 6.8v1.7h-13v-1.7c0-3.8 4.2-4.8 4.2-6.8s-4.2-3-4.2-6.8z\"/><rect x=\"4\" y=\"2\" width=\"16\" height=\"2.6\" rx=\"1.2\"/><rect x=\"4\" y=\"19.4\" width=\"16\" height=\"2.6\" rx=\"1.2\"/>", "", "<path d=\"M8.2 6.3h7.6c-.6 1.2-1.7 2-2.5 2.8h-2.6c-.8-.8-1.9-1.6-2.5-2.8z\"/>", "", ""],
+  "🎄": ["<path d=\"M12 1.5 6 8.7h2.6L4.8 13.7h2.7L3 19.5h18l-4.5-5.8h2.7l-3.8-5H18z\"/><rect x=\"10.6\" y=\"19\" width=\"2.8\" height=\"3.3\" rx=\"0.6\"/>", "", "", "", ""],
+  "💼": ["<rect x=\"2\" y=\"6.5\" width=\"20\" height=\"14.5\" rx=\"2.6\"/>", "<path d=\"M8.5 6.5V5.2A1.7 1.7 0 0 1 10.2 3.5h3.6a1.7 1.7 0 0 1 1.7 1.7v1.3\"/>", "", "<path d=\"M2 13.2h7.8M14.2 13.2H22M12 12.5v1.6\"/>", ""],
+  "🎓": ["<path d=\"M12 3.5 1 9l11 5.5L23 9z\"/><path d=\"M5.5 12.8v4.2c1.7 1.9 4 2.8 6.5 2.8s4.8-.9 6.5-2.8v-4.2L12 16.1z\"/>", "<path d=\"M21.8 9.7v6.5\"/>", "", "", ""],
+  "✉": ["<rect x=\"2\" y=\"4.5\" width=\"20\" height=\"15\" rx=\"2.6\"/>", "", "", "<path d=\"M3.2 7.2 12 13.7l8.8-6.5\"/>", ""],
+  "⚽": ["<circle cx=\"12\" cy=\"12\" r=\"9.8\"/>", "", "<path d=\"M12 7.8l4 2.9-1.5 4.7h-5L8 10.7z\"/>", "<path d=\"M12 7.8V2M16 10.7l5.6-1.8M14.5 15.4l3.3 4.8M9.5 15.4l-3.3 4.8M8 10.7 2.4 8.9\"/>", ""],
+  "😊": ["<circle cx=\"12\" cy=\"12\" r=\"9.8\"/>", "", "<circle cx=\"8.5\" cy=\"9.7\" r=\"1.5\"/><circle cx=\"15.5\" cy=\"9.7\" r=\"1.5\"/>", "<path d=\"M7.7 14.2a5 5 0 0 0 8.6 0\"/>", ""],
+  "🙂": ["<rect x=\"2\" y=\"10\" width=\"4.3\" height=\"11\" rx=\"1.2\"/><path d=\"M7.6 10.3l3.9-7.5c.2-.4.5-.6.9-.5 1.7.3 2.6 1.7 2.2 3.5L13.9 9h5.5a2.3 2.3 0 0 1 2.2 2.8l-1.5 7A2.8 2.8 0 0 1 17.4 21H7.6z\"/>", "", "", "", ""],
+  "🎨": ["<path d=\"M12 2.2a9.8 9.8 0 0 0 0 19.6c1.7 0 2.5-1.2 2-2.5-.7-1.8.4-3.2 2.1-3.2h2.6c2 0 3.1-1.5 3.1-3.9C21.8 6.3 17.4 2.2 12 2.2z\"/>", "", "<circle cx=\"7\" cy=\"12.5\" r=\"1.5\"/><circle cx=\"8.8\" cy=\"7.7\" r=\"1.5\"/><circle cx=\"13.7\" cy=\"6.2\" r=\"1.5\"/><circle cx=\"17.7\" cy=\"9.8\" r=\"1.5\"/>", "", ""],
+  "👤": ["<circle cx=\"8.5\" cy=\"8\" r=\"4\"/><path d=\"M1.2 21c0-4.8 2.8-7.5 7.3-7.5s7.3 2.7 7.3 7.5z\"/><circle cx=\"19\" cy=\"13.3\" r=\"1.3\"/>", "<path d=\"M16.3 4.9a2.8 2.8 0 1 1 4.2 2.4c-1 .6-1.5 1.2-1.5 2.4\"/>", "", "", ""],
+  "🔢": ["", "<path d=\"M2.2 8.7 4.7 7v10M8.5 9.3a2.6 2.6 0 1 1 4.7 1.5L8.5 17h5.2M17.2 7h4.5l-2.8 3.7a3.2 3.2 0 1 1-2.5 5.1\"/>", "", "", ""],
+  "📍": ["<path d=\"M12 1.8a7.8 7.8 0 0 0-7.8 7.8C4.2 15.3 12 22.3 12 22.3s7.8-7 7.8-12.7A7.8 7.8 0 0 0 12 1.8z\"/>", "", "<circle cx=\"12\" cy=\"9.6\" r=\"2.9\"/>", "", ""],
+  "🔗": ["", "<path stroke-width=\"2.7\" d=\"M10 13a4.7 4.7 0 0 0 7.1.5l2.6-2.6a4.7 4.7 0 0 0-6.6-6.6L11.6 5.8M14 11a4.7 4.7 0 0 0-7.1-.5L4.3 13.1a4.7 4.7 0 0 0 6.6 6.6l1.5-1.5\"/>", "", "", ""],
+  "💬": ["<path d=\"M5 3.5h14a3 3 0 0 1 3 3V14a3 3 0 0 1-3 3h-6.5L7.3 21.6c-.4.3-1 0-1-.5V17H5a3 3 0 0 1-3-3V6.5a3 3 0 0 1 3-3z\"/>", "", "<circle cx=\"7.5\" cy=\"10.3\" r=\"1.3\"/><circle cx=\"12\" cy=\"10.3\" r=\"1.3\"/><circle cx=\"16.5\" cy=\"10.3\" r=\"1.3\"/>", "", ""],
+  "🏃": ["<circle cx=\"15.5\" cy=\"4\" r=\"2.3\"/>", "<path stroke-width=\"2.6\" d=\"M12.8 8.7 10.2 14l3.8 3v4.3M9.9 14.5 8.5 17.7H4M5.5 11l3-2.7 4.3.4 2.7 3.1h3\"/>", "", "", ""],
+  "📘": ["<path d=\"M6.5 2.5H19a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 19V5a2.5 2.5 0 0 1 2.5-2.5z\"/>", "", "", "<path d=\"M7 18.3h13M8.5 7.5h7\"/>", ""],
+  "📁": ["<path d=\"M4.5 4h4.7c.6 0 1.1.2 1.5.6L12.6 6.5H19.5A2.5 2.5 0 0 1 22 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-11A2.5 2.5 0 0 1 4.5 4z\"/>", "", "", "", ""],
+};
+const ICON_KEYS = Object.keys(LIST_ICONS);
+let iconCount = 0;
+function listIcon(emoji) {
+  const key = String(emoji || '📘').replace(/\uFE0F/g, ''), n = ICON_KEYS.indexOf(key);
+  if (n < 0) return esc(emoji);   // emoji sans dessin : affiché tel quel
+  const [f, s, cf, cs, top] = LIST_ICONS[key], cut = cf || cs, id = 'li' + iconCount++;
+  return `<svg class="li k${n % 3}" viewBox="0 0 24 24" aria-hidden="true">${cut ? `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" d="M0 0h24v24H0z"/><g fill="#000">${cf}</g><g class="l" stroke="#000" stroke-width="1.6">${cs}</g></mask>` : ''}<g ${cut ? `mask="url(#${id})"` : ''}><g fill="currentColor">${f}</g><g class="l" stroke="currentColor" stroke-width="2">${s}</g></g><g fill="currentColor">${top}</g></svg>`;
+}
+
 // ───────── Couleurs (palette choisie sur le Mac)
 const THEMES = {
   lofoten: ['#B3261E', '#D99A2B', '#2B5D8A'], eighties: ['#FF2E97', '#00D4FF', '#8B3DFF'], arcade: ['#FFC400', '#E6007E', '#00C853'],
@@ -406,7 +456,7 @@ function homeView() {
   const deckBtn = d => {
     const n = dueCount(d);
     return `<button class="card deck" onclick="go({name:'deck',id:'${d.id}'})">
-      <span class="emoji">${esc(d.emoji) || '📘'}</span>
+      <span class="emoji">${listIcon(d.emoji)}</span>
       <span class="grow"><div class="name">${esc(d.name)} ${seal(d)}</div>
       <div class="muted small">${d.cards.length} mots</div></span>
       ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
@@ -415,7 +465,7 @@ function homeView() {
   const recentBtn = ({ d, st }) => {
     const n = dueCount(d);
     return `<button class="card recent" onclick="go({name:'deck',id:'${d.id}'})">
-      <div class="deck-top"><span class="emoji">${esc(d.emoji) || '📘'}</span><span class="grow name">${esc(d.name)} ${seal(d)}</span>
+      <div class="deck-top"><span class="emoji">${listIcon(d.emoji)}</span><span class="grow name">${esc(d.name)} ${seal(d)}</span>
         ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></div>
       ${deckGauges(st, d.cards.length)}</button>`;
   };
@@ -432,7 +482,7 @@ function homeView() {
   const decks = !all ? '' : rest.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
     const list = rest.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
     return `<details class="folder" ${open.includes(f) ? 'open' : ''} ontoggle="toggleFolder(${esc(JSON.stringify(f))}, this.open)">
-      <summary class="card deck"><span class="emoji">📁</span><span class="grow"><div class="name">${esc(f)}</div>
+      <summary class="card deck"><span class="emoji">${listIcon('📁')}</span><span class="grow"><div class="name">${esc(f)}</div>
       <div class="muted small">${list.length} liste${list.length > 1 ? 's' : ''}</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
       <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
   }).join('');
@@ -572,7 +622,7 @@ function deckView(d) {
   }).join('');
   return `
     <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Listes</button></div>
-    <h1>${esc(d.emoji)} ${esc(d.name)}</h1>
+    <h1 class="deck-h">${listIcon(d.emoji)}<span>${esc(d.name)}</span></h1>
     <p class="muted small">${d.cards.length} mots · ${mastered} maîtrisés · ${due} à réviser</p>
     <div class="modes">${learnTile(d.id)}${modeTiles(d.id)}${gamesTile(d.id)}</div>
     ${dirSeg()}

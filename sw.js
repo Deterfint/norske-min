@@ -1,5 +1,5 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v21';
+const CACHE = 'norske-min-v22';
 const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
   'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png', 'img/jeu-foss.png',
   // Un compagnon par jour : tous prêts, même hors ligne.

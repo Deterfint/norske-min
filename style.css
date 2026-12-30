@@ -53,6 +53,13 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .big-btn:disabled { opacity: .45; box-shadow: none; }
 .deck { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 10px; width: 100%; text-align: left; }
 .deck .emoji { font-size: 26px; width: 34px; text-align: center; }
+.li { display: block; width: 30px; height: 30px; margin: 0 auto; flex: none; }
+.li .l { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.li.k0 { color: var(--c0); } .li.k1 { color: var(--c1); } .li.k2 { color: var(--c2); }
+.deck-h { display: flex; align-items: center; gap: 10px; } .deck-h .li { width: 34px; height: 34px; margin: 0; }
+@media (prefers-color-scheme: dark) {
+  .li.k0 { color: color-mix(in srgb, var(--c0) 62%, #fff); } .li.k1 { color: color-mix(in srgb, var(--c1) 62%, #fff); } .li.k2 { color: color-mix(in srgb, var(--c2) 62%, #fff); }
+}
 .deck .name { font-weight: 700; font-size: 17px; }
 .badge { font-size: 13px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--orange) 20%, transparent); color: var(--orange); }
 .seal { color: var(--c2); font-size: 15px; }
