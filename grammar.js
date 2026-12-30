@@ -61,10 +61,6 @@ function recordGram(key, ok, amend) {
 }
 
 // ───────── Pages
-function grammarTile() {
-  const done = GRAMMAR.reduce((a, l) => a + gramDone(l), 0), total = GRAMMAR.reduce((a, l) => a + l.items.length, 0);
-  return `<button class="mode learn grammar" onclick="go({name:'grammar'})"><i>📖</i><div><b>Grammaire</b><br><span>${GRAMMAR.length} chapitres · ${done}/${total} phrases réussies</span></div></button>`;
-}
 function grammarView() {
   return `
     <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Accueil</button></div>

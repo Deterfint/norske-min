@@ -462,39 +462,6 @@ function homeView() {
   const msg = !S.decks.length ? 'Ingen lister ennå. Slå på synkronisering på Macen.'
     : done >= goal ? 'Dagens mål er nådd. Hjelmen av!'
     : due ? `${due} ord venter på deg.` : 'Alt er repetert. Bra jobba!';
-  const deckBtn = d => {
-    const n = dueCount(d);
-    return `<button class="card deck" onclick="go({name:'deck',id:'${d.id}'})">
-      <span class="emoji">${listIcon(d.emoji)}</span>
-      <span class="grow"><div class="name">${esc(d.name)} ${seal(d)}</div>
-      <div class="muted small">${d.cards.length} mots</div></span>
-      ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
-  };
-  // Une liste avec ses chiffres : les 3 dernières travaillées, puis les 3 au taux de réussite le plus bas.
-  const recentBtn = ({ d, st }) => {
-    const n = dueCount(d);
-    return `<button class="card recent" onclick="go({name:'deck',id:'${d.id}'})">
-      <div class="deck-top"><span class="emoji">${listIcon(d.emoji)}</span><span class="grow name">${esc(d.name)} ${seal(d)}</span>
-        ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></div>
-      ${deckGauges(st, d.cards.length)}</button>`;
-  };
-  const worked = S.decks.map(d => ({ d, st: deckStats(d) })).filter(x => x.st.last);
-  const recent = [...worked].sort((a, b) => b.st.last - a.st.last).slice(0, 3);
-  // Avec moins de 10 réponses, un taux ne veut pas dire grand-chose : la liste n'est pas classée.
-  const weak = worked.map(x => ({ ...x, a: x.d.cards.reduce(([ok, n], c) => { const p = prog(c.id); return [ok + (p.correct || 0), n + (p.reviews || 0)]; }, [0, 0]) }))
-    .filter(x => x.a[1] >= 10 && x.a[0] < x.a[1]).sort((x, y) => x.a[0] / x.a[1] - y.a[0] / y.a[1]).slice(0, 3);
-  const shown = new Set([...recent, ...weak].map(x => x.d.id)), rest = S.decks.filter(d => !shown.has(d.id));
-  const all = showAll || !recent.length;
-  // Les autres, rangées dans leurs dossiers (comme sur le Mac) : un dossier repliable par nom.
-  const folders = [...new Set(rest.map(d => d.folder || '').filter(Boolean))];
-  const open = JSON.parse(localStorage.getItem('nm.openFolders') || '[]');
-  const decks = !all ? '' : rest.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
-    const list = rest.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
-    return `<details class="folder" ${open.includes(f) ? 'open' : ''} ontoggle="toggleFolder(${esc(JSON.stringify(f))}, this.open)">
-      <summary class="card deck"><span class="emoji">${listIcon('📁')}</span><span class="grow"><div class="name">${esc(f)}</div>
-      <div class="muted small">${list.length} liste${list.length > 1 ? 's' : ''}</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
-      <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
-  }).join('');
   const waiting = OUT.filter(x => x.kind === 'event' && x.data.reviewed).length, acts = todayActs(), rate = rateOf(S.decks.flatMap(d => d.cards));
   return `
     <div class="hero">
@@ -503,22 +470,17 @@ function homeView() {
       ${ringSVG(done, goal)}
     </div>
     <div class="stats">
-      <div class="card stat${streakShine()}"><b>${S.meta.streak || 0}<small>J</small></b><span>série</span></div>
-      <div class="card stat gauge"><i style="--f:${rate}%"></i><div><b>${rate}<small>%</small></b><span>réussite</span></div></div>
-      <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
+      <div class="card stat${streakShine()}" onclick="playStat(this,'up',3400)"><b>${S.meta.streak || 0}<small>J</small></b><span>série</span></div>
+      <div class="card stat gauge" onclick="playStat(this,'fill',2600)"><i style="--f:${rate}%"></i><div><b>${rate}<small>%</small></b><span>réussite</span></div></div>
+      <div class="card stat" onclick="playStat(this,'roll',2900)"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
       ${trendTile()}
     </div>
     ${programTile()}
-    <div class="home-games">${S.decks.length ? vocabTile(due) + gamesTile('') : ''}${grammarTile()}</div>
-    ${recent.length ? `<h2>Dernières listes travaillées</h2>${recent.map(recentBtn).join('')}` : ''}
-    ${weak.length ? `<h2>Listes à renforcer</h2>${weak.map(recentBtn).join('')}` : ''}
-    ${recent.length && rest.length ? `<button class="ghost see-all" onclick="showAll=!showAll;render()">${all ? 'Voir moins' : `Voir tout (${rest.length} autres listes)`}</button>` : ''}
-    ${all ? `<h2>${recent.length ? 'Autres listes' : 'Mes listes'}</h2>${decks || '<p class="muted">Aucune liste pour l\'instant.</p>'}` : ''}
+    ${carteTile(due)}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
       ${waiting ? `<br>${waiting} réponse(s) en attente d'envoi` : ''}
       <br><button onclick="sync()">Synchroniser</button></div>`;
 }
-let showAll = false;
 // Tendance (même calcul que sur le Mac) : les 7 derniers jours comparés aux 7 précédents, sur les mots, les listes et la réussite.
 function dayFigures() {      // jour → { words, correct, decks } ; l'historique vient du Mac, plus les réponses qu'il n'a pas encore lues
   const out = {};
@@ -544,8 +506,8 @@ function trend() {
 }
 function trendTile() {
   const t = trend(), look = t == null ? ['var(--muted)', 'Encore trop tôt pour comparer', 0] : t > 0 ? ['var(--c2)', 'En hausse', -45] : t < 0 ? ['var(--c0)', 'En baisse', 45] : ['var(--c1)', 'Stable', 0];
-  return `<div class="card stat trend" role="img" aria-label="Tendance : ${look[1]}"><svg viewBox="0 0 32 32" style="color:${look[0]}"><circle cx="16" cy="16" r="16" fill="currentColor"/>
-    <path transform="rotate(${look[2]} 16 16)" d="${t == null ? 'M10 16h.01M16 16h.01M22 16h.01' : 'M8.5 16h15M17.5 10l6 6-6 6'}"/></svg><span>tendance</span></div>`;
+  return `<div class="card stat trend" onclick="spinTrend(this,${look[2]},${t != null})" role="img" aria-label="Tendance : ${look[1]}"><svg viewBox="0 0 32 32" style="color:${look[0]}"><circle cx="16" cy="16" r="16" fill="currentColor"/>
+    <g transform="rotate(${look[2]} 16 16)"><path d="${t == null ? 'M10 16h.01M16 16h.01M22 16h.01' : 'M8.5 16h15M17.5 10l6 6-6 6'}"/></g></svg><span>tendance</span></div>`;
 }
 // Jauges d'une liste : 5 fois dans la journée = pleine ; tous les mots vus dans la journée = pleine ; 100 % de réussite = pleine.
 const FULL_TIMES = 5;
@@ -580,23 +542,96 @@ function countActivity(a, deckId) {
 }
 
 // ───────── Vocabulaire : les mots à réviser, toutes listes confondues
-function vocabTile(due) {
-  return `<button class="mode learn" onclick="go({name:'vocab'})"><i>📚</i>
-    <div><b>Vocabulaire</b><br><span>${due ? `${due} mots à réviser` : 'Tout est révisé'}</span></div></button>`;
+/** Accueil : ce qu'on fait librement, en dehors du programme. */
+const DIE = '<svg class="li k1" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm-4 4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm-4 4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg>';
+function carteTile(due) {
+  const done = GRAMMAR.reduce((a, l) => a + gramDone(l), 0), total = GRAMMAR.reduce((a, l) => a + l.items.length, 0);
+  const row = (go, icon, name, sub) => `<button class="al-row" onclick="${go}">${icon}<span class="grow"><b>${name}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
+  return `<div class="card pg al"><b class="al-h">À la carte</b>
+    ${S.decks.length ? row("go({name:'vocab'})", listIcon('💬'), 'Vocabulaire', `${pl(S.decks.length, 'liste')} · ${due ? `${due} mots à réviser` : 'tout est révisé'}`) + row("openGames('')", DIE, 'Jeux', 'Avec tes mots à réviser') : ''}
+    ${row("go({name:'grammar'})", BOOK, 'Grammaire', `${GRAMMAR.length} chapitres · ${done}/${total} phrases réussies`)}</div>`;
+}
+/** Une tuile de statistique touchée s'anime quelques secondes. */
+function playStat(el, kind, ms) {
+  clearTimeout(el._t); el.classList.remove(kind); void el.offsetWidth;
+  el.style.setProperty('--t', '0ms'); el.classList.add(kind);
+  const sparks = () => el.querySelectorAll('u').forEach(u => u.remove());
+  sparks(); el._t = setTimeout(() => { el.classList.remove(kind); sparks(); }, ms);
+  if ((kind !== 'fill' && kind !== 'roll') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Le nombre recompte depuis zéro.
+  const t = el.querySelector('b').firstChild, n = el._n ?? (el._n = +t.data), t0 = performance.now(), run = ms * .6;
+  const step = now => { if (!el.isConnected) return; const f = Math.min(1, Math.max(0, (now - t0) / run)); t.data = Math.round(n * (1 - (1 - f) ** 3)); if (f < 1 && el.classList.contains(kind)) requestAnimationFrame(step); else t.data = n; };
+  requestAnimationFrame(step);
+  // Activités : en même temps, un point par activité forme une couronne.
+  if (kind === 'roll') { const k = Math.min(12, n); for (let i = 0; i < k; i++) el.insertAdjacentHTML('beforeend', `<u style="--a:${360 * i / k}deg;--d:${i * 70}ms;background:var(--c${i % 3})"></u>`); }
+}
+/** Tendance : la flèche tourne comme une boussole ; le disque prend la couleur de la direction (haut, côté, bas), puis celle de la tendance. */
+function spinTrend(el, base, arrow) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const svg = el.querySelector('svg'), g = svg.querySelector('g'), own = svg._c ?? (svg._c = svg.style.color), run = el._run = {}, t0 = performance.now();
+  const step = now => {
+    if (!el.isConnected || el._run !== run) return;
+    const f = Math.min(1, Math.max(0, (now - t0) / 3400)), k = f ** 1.3, a = base + 720 * (1 - Math.exp(-3 * k) * (1 - k) * Math.cos(8 * k)), up = -Math.sin(a * Math.PI / 180);
+    g.setAttribute('transform', `rotate(${f < 1 ? a : base} 16 16)`);
+    svg.style.color = f === 1 || !arrow ? own : up > .3 ? 'var(--c2)' : up < -.3 ? 'var(--c0)' : 'var(--c1)';
+    if (f < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 const DIRS = [['toTarget', 'FR → NO'], ['toNative', 'NO → FR'], ['mixed', 'Mélangé']];
 const modeTiles = id => MODES.map(m => `<button class="mode" style="background:${m.color}" onclick="start(${id ? `'${id}'` : 'null'},'${m.id}')">
       <i>${m.icon}</i><div><b>${m.title}</b><br><span>${m.sub}</span></div></button>`).join('');
 const dirSeg = () => `<div class="seg">${DIRS.map(([k, l]) => `<button class="${PREFS.dir === k ? 'on' : ''}" onclick="PREFS.dir='${k}';savePrefs();render()">${l}</button>`).join('')}</div>`;
+const LIST_TABS = [['all', 'Toutes'], ['recent', 'Dernières'], ['weak', 'À renforcer']];
+let listTab = 'all';
+/** Une liste, avec le nombre de mots à réviser. */
+function deckBtn(d) {
+  const n = dueCount(d);
+  return `<button class="card deck" onclick="go({name:'deck',id:'${d.id}'})">
+    <span class="emoji">${listIcon(d.emoji)}</span>
+    <span class="grow"><div class="name">${esc(d.name)} ${seal(d)}</div>
+    <div class="muted small">${d.cards.length} mots</div></span>
+    ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></button>`;
+}
+/** Une liste avec ses chiffres du jour et sa réussite. */
+function recentBtn({ d, st }) {
+  const n = dueCount(d);
+  return `<button class="card recent" onclick="go({name:'deck',id:'${d.id}'})">
+    <div class="deck-top"><span class="emoji">${listIcon(d.emoji)}</span><span class="grow name">${esc(d.name)} ${seal(d)}</span>
+      ${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></div>
+    ${deckGauges(st, d.cards.length)}</button>`;
+}
+function listsOf(tab) {
+  if (tab === 'all') {
+    // Rangées dans leurs dossiers (comme sur le Mac) : un dossier repliable par nom.
+    const folders = [...new Set(S.decks.map(d => d.folder || '').filter(Boolean))], open = JSON.parse(localStorage.getItem('nm.openFolders') || '[]');
+    return S.decks.filter(d => !d.folder).map(deckBtn).join('') + folders.map(f => {
+      const list = S.decks.filter(d => d.folder === f), n = list.reduce((a, d) => a + dueCount(d), 0);
+      return `<details class="folder" ${open.includes(f) ? 'open' : ''} ontoggle="toggleFolder(${esc(JSON.stringify(f))}, this.open)">
+        <summary class="card deck"><span class="emoji">${listIcon('📁')}</span><span class="grow"><div class="name">${esc(f)}</div>
+        <div class="muted small">${list.length} liste${list.length > 1 ? 's' : ''}</div></span>${n ? `<span class="badge">${n}</span>` : ''}<span class="chev">›</span></summary>
+        <div class="folder-body">${list.map(deckBtn).join('')}</div></details>`;
+    }).join('') || '<p class="muted">Aucune liste pour l\'instant.</p>';
+  }
+  const worked = S.decks.map(d => ({ d, st: deckStats(d) })).filter(x => x.st.last);
+  if (tab === 'recent') return worked.sort((a, b) => b.st.last - a.st.last).slice(0, 10).map(recentBtn).join('') || '<p class="muted">Les listes que tu travailles apparaîtront ici.</p>';
+  // Avec moins de 10 réponses, un taux ne veut pas dire grand-chose : la liste n'est pas classée.
+  return worked.map(x => ({ ...x, a: x.d.cards.reduce(([ok, n], c) => { const p = prog(c.id); return [ok + (p.correct || 0), n + (p.reviews || 0)]; }, [0, 0]) }))
+    .filter(x => x.a[1] >= 10 && x.a[0] < x.a[1]).sort((x, y) => x.a[0] / x.a[1] - y.a[0] / y.a[1]).slice(0, 10).map(recentBtn).join('')
+    || '<p class="muted">Aucune liste à renforcer pour l\'instant. Une liste est classée à partir de 10 réponses.</p>';
+}
 function vocabView() {
   const due = S.decks.reduce((a, d) => a + dueCount(d), 0);
   return `
     <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Accueil</button></div>
     <h1>Vocabulaire</h1>
-    <p class="muted small">Toutes les listes · ${due} mots à réviser · séries de 20 mots</p>
-    <div class="modes">${learnTile('all')}${modeTiles('')}</div>
-    ${dirSeg()}`;
+    <details class="folder al-all" ${allOpen ? 'open' : ''} ontoggle="allOpen=this.open"><summary class="card deck"><span class="emoji">${listIcon('🎯')}</span>
+      <span class="grow"><div class="name">Réviser toutes les listes</div><div class="muted small">${due ? `${due} mots à réviser` : 'Tout est révisé'} · séries de 20 mots</div></span><span class="chev">›</span></summary>
+      <div class="modes">${learnTile('all')}${modeTiles('')}</div>${dirSeg()}</details>
+    <div class="seg al-tabs">${LIST_TABS.map(([k, l]) => `<button class="${listTab === k ? 'on' : ''}" aria-pressed="${listTab === k}" onclick="listTab='${k}';render()">${l}</button>`).join('')}</div>
+    ${listsOf(listTab)}`;
 }
+let allOpen = false;
 function toggleFolder(f, isOpen) {
   const open = new Set(JSON.parse(localStorage.getItem('nm.openFolders') || '[]'));
   isOpen ? open.add(f) : open.delete(f);
@@ -630,7 +665,7 @@ function deckView(d) {
       <div class="dots ${p.box >= 5 ? 'm' : ''}">${[0, 1, 2, 3].map(i => `<i class="${i < filled ? 'on' : ''}"></i>`).join('')}</div></div>`;
   }).join('');
   return `
-    <div class="topbar"><button class="back" onclick="go({name:'home'})">‹ Listes</button></div>
+    <div class="topbar"><button class="back" onclick="go({name:'vocab'})">‹ Listes</button></div>
     <h1 class="deck-h">${listIcon(d.emoji)}<span>${esc(d.name)}</span></h1>
     <p class="muted small">${d.cards.length} mots · ${mastered} maîtrisés · ${due} à réviser</p>
     <div class="modes">${learnTile(d.id)}${modeTiles(d.id)}${gamesTile(d.id)}</div>

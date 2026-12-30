@@ -73,7 +73,6 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .g-rings circle { fill: none; stroke-width: 6; stroke-linecap: round; }
 .g-rings .bg { stroke: var(--line); }
 .g-rings text { text-anchor: middle; font-weight: 800; fill: var(--ink); }
-.see-all { width: 100%; padding: 14px; }
 .chev { color: var(--muted); font-size: 20px; }
 .foot { text-align: center; margin-top: 26px; font-size: 13px; color: var(--muted); }
 .foot button { text-decoration: underline; color: var(--muted); }
@@ -166,7 +165,6 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 
 /* Jeux */
 .mode.games { background: color-mix(in srgb, var(--c0) 55%, var(--c2)); }
-.home-games { display: grid; margin-top: 12px; }
 .g-hub { margin-top: 18px; }
 .g-place { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin-bottom: 12px; padding: 14px; }
 .g-place .name { font-weight: 800; font-size: 19px; }
@@ -247,7 +245,6 @@ span.g-plank { display: inline-flex; align-items: center; }
 .g-step { width: 38px; height: 44px; border-radius: 12px; background: var(--line); font-size: 22px; font-weight: 700; flex: none; padding: 0; }
 
 /* Grammaire */
-.home-games { gap: 10px; }
 .mode.grammar { background: color-mix(in srgb, var(--c2) 75%, var(--c1)); }
 .gr-list { margin-top: 16px; }
 .gr-item { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; margin-bottom: 12px; }
@@ -339,3 +336,21 @@ main h3 { font-size: 17px; margin: 20px 0 8px; }
 .pg-kinds { display: flex; justify-content: space-around; margin-top: 10px; text-align: center; } .pg-kinds b, .pg-kinds small { display: block; } .pg-kinds b { font-size: 19px; } .pg-kinds small { color: var(--muted); font-size: 13px; }
 .pg-miss > div + div:not(.row) { margin-top: 0; } .pg-miss > div { padding: 11px 0; border-top: 1px solid var(--line); } .pg-miss > div:first-child { border: 0; padding-top: 0; } .pg-miss small { color: var(--muted); } .pg-miss s { color: var(--red); } .pg-miss p { margin: 2px 0 6px; } .pg-miss .ghost { padding: 7px 12px; font-size: 14px; }
 @media (min-width: 700px) { .pg-picks { grid-template-columns: 1fr 1fr; } }
+
+/* Accueil : À la carte */
+.al { padding-bottom: 6px; } .al-h { display: block; font-size: 19px; margin-bottom: 4px; }
+.al-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; text-align: left; border-top: 1px solid var(--line); } .al-h + .al-row { border-top: 0; }
+.al-row .li { width: 26px; height: 26px; margin: 0; } .al-row b, .al-row small { display: block; } .al-row b { font-size: 16px; } .al-row small { font-size: 13.5px; color: var(--muted); margin-top: 1px; }
+.al-tabs { margin: 14px 0 12px; } .al-all { margin-top: 12px; } .al-all .deck { margin-bottom: 0; } .al-all[open] .deck { margin-bottom: 10px; }
+
+/* Une statistique touchée s'anime. */
+.stat { position: relative; cursor: pointer; overflow: hidden; } .trend svg { transition: color .15s; }
+.stat u { position: absolute; left: 50%; top: 27px; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .stat.fill i::after { animation: st-fill 1.7s cubic-bezier(.2,.8,.3,1) both; } .stat.fill b { animation: st-pop .5s 1.55s ease-out; }
+  .stat.roll b { animation: st-pop .5s 1.55s ease-out; }
+  .stat.roll u { animation: st-spark 2s var(--d) ease-out; }
+}
+@keyframes st-fill { from { clip-path: inset(100% 0 0 0 round 8px); } }
+@keyframes st-pop { 40% { transform: scale(1.22); } }
+@keyframes st-spark { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.2); } 25%, 65% { opacity: 1; transform: rotate(var(--a)) translateY(-21px); } 100% { opacity: 0; transform: rotate(calc(var(--a) + 60deg)) translateY(-21px); } }
