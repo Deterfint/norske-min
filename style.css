@@ -153,11 +153,6 @@ h2 { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: u
 .toast.on { opacity: .92; }
 
 /* Apprendre */
-.resume { display: block; width: 100%; text-align: left; margin-top: 14px; }
-.resume .play { width: 40px; height: 40px; border-radius: 50%; background: var(--c0); color: #fff; display: grid; place-items: center; font-size: 15px; flex: none; }
-.resume .name { font-weight: 700; font-size: 17px; }
-.resume .pct { font-weight: 800; color: var(--c0); text-align: right; } .resume .pct small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
-.resume .kick { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--c0); }
 .track { height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; margin-top: 12px; }
 .row .track { margin-top: 0; }
 .track i { display: block; height: 100%; background: var(--c0); border-radius: 8px; transition: width .3s; }
@@ -303,3 +298,44 @@ span.g-plank { display: inline-flex; align-items: center; }
 .gr-chars button { width: 52px; height: 42px; border-radius: 11px; background: var(--card); font-size: 19px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .gr-session .txt strong { font-size: 18px; }
 .gr-why { margin-top: 12px; padding: 13px 14px; border-left: 5px solid var(--k); line-height: 1.4; } .gr-why > * + * { margin-top: 6px; }
+
+/* Programme d'entraînement */
+.pg, .pg-new { margin: 12px 0; }
+.pg-new { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .pg-new img { width: 74px; height: 74px; object-fit: contain; } .pg-new p { margin: 3px 0 0; } .pg-new b { font-size: 18px; }
+.pg-head { display: block; width: 100%; padding: 0; text-align: left; } .pg-head b { font-size: 19px; } .pg-head .row { gap: 8px; } .pg-head > .muted { display: block; margin-top: 2px; }
+.pg-tag { flex: none; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; color: color-mix(in srgb, var(--green) 75%, var(--ink)); background: color-mix(in srgb, var(--green) 16%, transparent); }
+.pg-tag.late, .pg-tag.test { color: color-mix(in srgb, var(--orange) 80%, var(--ink)); background: color-mix(in srgb, var(--orange) 18%, transparent); }
+.pg-track { display: block; height: 8px; margin: 10px 0 4px; } .pg-track i, .pg-row .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--c0), var(--c2)); }
+.pg-step { display: flex; align-items: center; gap: 10px; padding: 8px 0 0; text-align: left; font-size: 15px; color: var(--muted); line-height: 1.25; } .pg-step b { color: var(--ink); }
+.pg-step > i { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 800; color: #fff; }
+.pg-step.now > i { border-color: var(--c2); } .pg-step.done > i { background: var(--green); border-color: transparent; } .pg-step .li { width: 22px; height: 22px; margin: 0; }
+.li.book { color: color-mix(in srgb, var(--c2) 45%, var(--muted)); }
+.pg-btn { display: block; width: 100%; margin-top: 12px; padding: 14px; border-radius: 14px; font-size: 17px; font-weight: 700; color: #fff; background: var(--c2); } .pg-btn:disabled { opacity: .4; }
+.pg-btn.soft { color: var(--ink); background: var(--line); }
+.pg-p { margin: 8px 0 0; } .pg-del { display: block; margin: 14px auto 0; color: var(--red); }
+main h3 { font-size: 17px; margin: 20px 0 8px; }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 8px; } .pg-chips button, .pg-chips label { position: relative; padding: 9px 15px; border-radius: 99px; font-size: 15px; font-weight: 700; background: var(--card); } .pg-chips .on { color: #fff; background: var(--c2); }
+.pg-chips input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } .pg-chips input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pg-picks { display: grid; gap: 7px; margin-top: 10px; max-height: 46vh; overflow-y: auto; border-radius: 14px; }
+.pg-pick { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 13px; text-align: left; background: var(--card); border: 1.5px solid transparent; } .pg-pick .li { width: 24px; height: 24px; margin: 0; }
+.pg-pick b, .pg-pick small { display: block; } .pg-pick b { font-size: 16px; } .pg-pick small { font-size: 13px; color: var(--muted); }
+.pg-pick > i { flex: none; width: 23px; height: 23px; border-radius: 7px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 800; color: #fff; }
+.pg-pick.on { border-color: var(--c2); background: color-mix(in srgb, var(--c2) 10%, var(--card)); } .pg-pick.on > i { background: var(--c2); border-color: transparent; }
+.pg-days { display: flex; gap: 8px; } .pg-days button { width: 40px; height: 40px; border-radius: 50%; padding: 0; font-weight: 800; background: var(--line); color: var(--muted); } .pg-days .on { background: var(--c1); color: #fff; }
+.pg-sum { margin-top: 18px; background: color-mix(in srgb, var(--c2) 10%, var(--card)); } .pg-sum p { margin: 3px 0 0; font-size: 14px; color: var(--muted); } .pg-sum.heavy { background: color-mix(in srgb, var(--orange) 16%, var(--card)); }
+.pg-bars { display: flex; align-items: flex-end; gap: 3px; height: 64px; } .pg-bars i { flex: 1; min-width: 2px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.pg-bars .now { background: var(--c2); } .pg-bars .ok { background: var(--green); } .pg-bars .test { height: 100%; background: var(--c1); }
+.pg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); } .pg-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.pg-legend .ok::before { background: var(--green); } .pg-legend .now::before { background: var(--c2); } .pg-legend .test::before { background: var(--c1); }
+.pg-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; } .pg-row .li { width: 22px; height: 22px; margin: 0; } .pg-row .name { flex: 1.9; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-row .track { flex: 1; height: 8px; margin: 0; } .pg-row small { flex: none; min-width: 64px; text-align: right; font-size: 13px; color: var(--muted); }
+.pg-note { margin: 8px 0 0; } .pg-p + .card { margin-top: 12px; } .pg-gap { height: 66px; }
+.pg-top { gap: 8px; } .pg-top .close { margin-left: -8px; }
+.pg-ask { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; } .pg-ask img { width: 66px; height: 66px; object-fit: contain; } .pg-ask .card { flex: 1; padding: 10px 14px; } .pg-ask b, .pg-ask small { display: block; } .pg-ask small { font-size: 13px; color: var(--muted); }
+.pg-why { margin-top: 18px; padding: 13px 15px; font-size: 14px; } .pg-why p { margin: 4px 0 0; color: var(--muted); line-height: 1.35; }
+.pg-steps ~ .actions .primary { background: var(--c2); } .pg-steps { width: 100%; margin: 14px 0; padding: 8px 16px 16px; }
+.pg-sentence { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.pg-score { text-align: center; } .pg-score img { display: block; width: 130px; height: 130px; margin: 0 auto; object-fit: contain; } .pg-score b { display: block; font-size: 46px; line-height: 1.1; } .pg-score strong { display: block; margin-bottom: 14px; }
+.pg-kinds { display: flex; justify-content: space-around; margin-top: 10px; text-align: center; } .pg-kinds b, .pg-kinds small { display: block; } .pg-kinds b { font-size: 19px; } .pg-kinds small { color: var(--muted); font-size: 13px; }
+.pg-miss > div + div:not(.row) { margin-top: 0; } .pg-miss > div { padding: 11px 0; border-top: 1px solid var(--line); } .pg-miss > div:first-child { border: 0; padding-top: 0; } .pg-miss small { color: var(--muted); } .pg-miss s { color: var(--red); } .pg-miss p { margin: 2px 0 6px; } .pg-miss .ghost { padding: 7px 12px; font-size: 14px; }
+@media (min-width: 700px) { .pg-picks { grid-template-columns: 1fr 1fr; } }

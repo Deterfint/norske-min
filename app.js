@@ -15,7 +15,7 @@ function readKey() {
 let KEY = readKey();
 
 // ───────── État local
-const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, grammar: {}, synced: null });
+const empty = () => ({ decks: [], prog: {}, meta: {}, events: [], voices: [], learn: {}, grammar: {}, program: null, synced: null });
 let S = Object.assign(empty(), JSON.parse(localStorage.getItem('nm.state') || '{}'));
 let OUT = JSON.parse(localStorage.getItem('nm.outbox') || '[]');
 let PREFS = Object.assign({ dir: 'toTarget' }, JSON.parse(localStorage.getItem('nm.prefs') || '{}'));
@@ -44,6 +44,9 @@ async function apiAll(q) {
 let syncing = false, syncMsg = '';
 async function flush() {
   if (!OUT.length) return;
+  // Programme : s'il a avancé sur l'autre appareil entre-temps, on réunit les deux avant d'envoyer.
+  const mine = OUT.find(x => x.kind === 'program');
+  if (mine) { const r = await api('?select=data&kind=eq.program&id=eq.current'); if (r && r[0] && OUT.includes(mine)) S.program = mine.data = mergeProgram(mine.data, r[0].data); }
   const batch = OUT.slice();
   const now = new Date().toISOString();
   const ups = batch.filter(x => !x.del), dels = batch.filter(x => x.del);
@@ -70,6 +73,7 @@ async function sync(quiet) {
       else if (r.kind === 'event') n.events.push(r.data);
       else if (r.kind === 'learn') n.learn[r.id] = r.data;
       else if (r.kind === 'grammar') n.grammar[r.id] = r.data;
+      else if (r.kind === 'program') n.program = r.data;
     }
     n.decks.sort((a, b) => a.order - b.order);
     // Réponses pas encore envoyées : elles restent prioritaires.
@@ -77,17 +81,19 @@ async function sync(quiet) {
       if (x.kind === 'card') n.prog[x.id] = x.data;
       if (x.kind === 'grammar') n.grammar[x.id] = x.data;
       if (x.kind === 'learn') { if (x.del) delete n.learn[x.id]; else n.learn[x.id] = x.data; }
+      if (x.kind === 'program') n.program = mergeProgram(x.data, n.program);
     }
     n.voices = voices.map(v => v.id);
     n.synced = new Date().toISOString();
-    S = n; voiceSet = new Set(S.voices); saveState();
+    S = n; planned = null; voiceSet = new Set(S.voices); saveState();
     syncMsg = '';
   } catch (e) {
     syncMsg = navigator.onLine ? 'Synchro impossible (' + e.message + ')' : 'Hors ligne – les réponses seront envoyées plus tard';
   }
   syncing = false;
-  if (!quiet || (!session && !learn && !game && !gram)) render();
+  if (!busy() && (!quiet || view.name !== 'draft')) render();
 }
+const busy = () => !!(session || learn || game || gram || test || goals);
 let flushTimer;
 function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => flush().catch(() => {}), 2500); }
 
@@ -402,6 +408,9 @@ function render() {
   if (view.name === 'learn' && learn) return renderLearn();
   if (view.name === 'game' && game) return renderGame();
   if (view.name === 'gram' && gram) return renderGram();
+  if (view.name === 'program') return app.innerHTML = programView();
+  if (view.name === 'draft' && goals) return app.innerHTML = draftView();
+  if (view.name === 'test' && test) return app.innerHTML = testView();
   if (view.name === 'grammar') return app.innerHTML = grammarView();
   if (view.name === 'lesson') { const l = lessonOf(view.id); if (l) return app.innerHTML = lessonView(l), afterDeck(gramVoices(l)); }
   if (view.name === 'vocab') return app.innerHTML = vocabView();
@@ -499,7 +508,7 @@ function homeView() {
       <div class="card stat"><b>${acts}</b><span>activité${acts > 1 ? 's' : ''}</span></div>
       ${trendTile()}
     </div>
-    ${resumeTile()}
+    ${programTile()}
     <div class="home-games">${S.decks.length ? vocabTile(due) + gamesTile('') : ''}${grammarTile()}</div>
     ${recent.length ? `<h2>Dernières listes travaillées</h2>${recent.map(recentBtn).join('')}` : ''}
     ${weak.length ? `<h2>Listes à renforcer</h2>${weak.map(recentBtn).join('')}` : ''}
@@ -676,6 +685,7 @@ const dictSentence = it => session.mode === 'listening' && !!(it.card.ex || '').
 function prepare() {
   session.state = {};
   const it = item(); if (!it) return;
+  if (it.mode) session.mode = it.mode;   // programme : l'exercice change d'un mot à l'autre
   if (session.mode === 'choice') {
     const ans = answerOf(it), pool = [...new Set(session.pool || [])];
     const all = [...new Set((answerLang(it) === NO ? S.decks.flatMap(d => d.cards.map(c => c.no)) : S.decks.flatMap(d => d.cards.map(c => c.fr))))].filter(x => x !== ans);
@@ -685,12 +695,14 @@ function prepare() {
 function grade(g) {
   const it = item();
   const second = g === 1 && session.retried.has(it.card.id);
+  session.afterCard = session.mode === 'cards';
   session.grades.push(g);
   if (g > 1) { session.correct++; session.inARow++; } else session.inARow = 0;
   react(g, second);
   countActivity(session, session.deckId);
   record(it.card, it.deck, g, false);
   if (g === 1 && !session.retried.has(it.card.id)) { session.retried.add(it.card.id); session.queue.push({ ...it }); }
+  if (session.prog) progWord(it.card.id, g > 1 || second);
 }
 function react(g, second) {
   if (g === 1) { session.mood = second ? 'sad' : 'oops'; session.excl = second ? 'Oi oi oi… dette ordet igjen!' : pick(LINES.oops); }
@@ -700,18 +712,20 @@ function react(g, second) {
   session.face = face(session.mood);
 }
 function next() { stopVoice(); session.i++; prepare(); renderSession(); window.scrollTo(0, 0); }
-function closeSession() { const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'vocab' }); sync(true); }
+function closeSession() {
+  if (session.prog) { if (!session.errors) return leaveProgram(); errorSteps = []; stopVoice(); session = null; go({ name: 'program' }); return sync(true); }
+  const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'vocab' }); sync(true); }
 const GCOL = { 1: 'var(--red)', 2: 'var(--orange)', 3: 'var(--yellow)', 4: 'var(--green)' };
 // Cartes : on se note sur 4 niveaux. Ailleurs, une réponse juste est verte.
 const barColor = g => GCOL[g === 3 && session.mode !== 'cards' ? 4 : g];
 function renderSession() {
   const s = session, it = item(), n = Math.max(s.queue.length, s.grades.length, 1);
-  keepSession();
   const bar = Array.from({ length: n }, (_, i) => `<i style="${i < s.grades.length ? 'background:' + barColor(s.grades[i]) : ''}"></i>`).join('');
-  const head = `<div class="row"><button class="close" onclick="closeSession()">✕</button><div class="bar">${bar}</div>
+  const head = s.prog ? progHead('closeSession()', it ? s.i / s.queue.length : 0, s.errors) : `<div class="row"><button class="close" onclick="closeSession()">✕</button><div class="bar">${bar}</div>
     <span class="muted small">${Math.min(s.i + 1, s.queue.length)}/${s.queue.length}</span></div>`;
-  const reaction = s.mood && s.mode === 'cards' ? `<div class="reaction"><img src="${s.face}" alt=""><b>${esc(s.excl)}</b></div>` : '<div class="reaction"></div>';
-  $('#app').innerHTML = `<div class="session">${head}${it ? reaction + body(it) : summary()}</div>`;
+  const open = it && s.prog && !s.state.result && s.state.chosen == null;
+  const reaction = s.prog ? (open ? progAsk(it) : it ? '<div class="pg-ask pg-gap"></div>' : '<div class="reaction"></div>') : s.mood && s.mode === 'cards' ? `<div class="reaction"><img src="${s.face}" alt=""><b>${esc(s.excl)}</b></div>` : '<div class="reaction"></div>';
+  $('#app').innerHTML = `<div class="session">${head}${it ? reaction + body(it) + (open && !s.state.revealed ? progWhy(it) : '') : s.errors ? errorDone() : s.prog ? stepDone(`${s.correct} av ${s.grades.length} riktige.`) : summary()}</div>`;
   const f = $('#answer'); if (f && !s.state.result) setTimeout(() => f.focus(), 50);
 }
 const SPK = '<svg class="spk-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5z"/><path class="o" d="M15.3 9.2a4 4 0 0 1 0 5.6M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
@@ -722,7 +736,7 @@ function speakBtn(text) { return `<button class="spk" aria-label="Écouter" oncl
 // Un seul haut-parleur par carte : il lit le mot, puis la phrase d'exemple une fois qu'elle est affichée.
 function promptCard(it, withAnswer) {
   const p = promptOf(it), pl = promptLang(it), ex = withAnswer ? it.card.ex : '';
-  let h = `<div class="card prompt"><div class="lang">${pl === NO ? 'Norvégien' : 'Français'}</div>
+  let h = `<div class="card prompt"><div class="lang">${session.prog ? esc((S.decks.find(d => d.id === it.deck) || {}).name) : pl === NO ? 'Norvégien' : 'Français'}</div>
     <div class="word">${esc(p)} ${pl === NO ? speakBtn([p, ex]) : ''}</div>`;
   if (withAnswer) {
     h += `<div class="answer">${esc(answerOf(it))} ${answerLang(it) === NO ? speakBtn([answerOf(it), ex]) : ''}</div>`;
@@ -793,6 +807,7 @@ function submitTyped(giveUp) {
 }
 function amend() {
   const it = item(), s = session;
+  if (s.prog) progWord(it.card.id, true);
   s.correct++; s.grades[s.grades.length - 1] = 3;
   record(it.card, it.deck, 3, true);
   const last = s.queue.map(x => x.card.id).lastIndexOf(it.card.id);
@@ -811,7 +826,7 @@ function summary() {
 // ───────── Démarrage
 render();
 sync();
-setInterval(() => { if (!session && !learn && !game && !gram) sync(); }, 120000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !session && !learn && !game && !gram) sync(); });
+setInterval(() => { if (!busy()) sync(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy()) sync(); });
 window.addEventListener('online', () => sync(true));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

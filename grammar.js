@@ -133,6 +133,7 @@ function wrongSentences(e) {
 function startGram(id, rule, series, lv) {
   const l = lessonOf(id), level = GRAM_LEVELS.find(v => v.id === lv) || gramLevel(), n = series ?? nextSeries(l, rule, level.id);
   gram = { l, rule, level, series: n, queue: shuffle(gramSeries(l, rule, level.id, n)), i: 0, results: [], retried: new Set() };
+  gram.first = gram.queue.length;   // réponses données du premier coup
   view = { name: 'gram' }; prepareGram(); render(); window.scrollTo(0, 0);
 }
 const gramItem = () => gram.queue[gram.i];
@@ -143,7 +144,9 @@ function prepareGram() {
   if (g.level.id === 'easy') g.options = shuffle([e.s, ...shuffle(wrongSentences(e)).slice(0, 2)]);
   if (g.level.id === 'medium') do { g.tiles = shuffle([...e.w, ...e.d]); } while (g.tiles.length > 1 && g.tiles.slice(0, e.w.length).join('|') === e.w.join('|'));
 }
-function closeGram() { const id = gram.l.id; stopVoice(); gram = null; go({ name: 'lesson', id }); sync(true); }
+function closeGram() {
+  if (gram.prog) { if (!gram.errors) return leaveProgram(); errorSteps = []; stopVoice(); gram = null; go({ name: 'program' }); return sync(true); }
+  const id = gram.l.id; stopVoice(); gram = null; go({ name: 'lesson', id }); sync(true); }
 function finishGram(ok) {
   const g = gram, e = gramItem(), again = g.retried.has(e.id);
   g.checked = ok; g.results.push(ok);
@@ -190,12 +193,12 @@ function typeChar(c) {
 
 function renderGram() {
   const g = gram, e = gramItem(), n = Math.max(g.queue.length, 1);
-  keepGram();
+  if (g.prog && !e) progSeries(g);
   const bar = Array.from({ length: n }, (_, i) => `<i style="${i < g.results.length ? `background:var(--${g.results[i] ? 'green' : 'red'})` : ''}"></i>`).join('');
   $('#app').innerHTML = `<div class="session gr-session" style="--k:${g.level.color}">
-    <div class="row"><button class="close" onclick="closeGram()" aria-label="Fermer">✕</button><div class="bar">${bar}</div><span class="muted small">${Math.min(g.i + 1, n)}/${n}</span></div>
-    ${g.series == null ? '' : `<div class="muted small gr-where">${g.level.title} · série ${g.series + 1}/${SERIES}</div>`}
-    ${e ? gramQuestion(g, e) : gramSummary(g)}</div>`;
+    ${g.prog ? progHead('closeGram()', e ? g.i / n : 0, g.errors) : `<div class="row"><button class="close" onclick="closeGram()" aria-label="Fermer">✕</button><div class="bar">${bar}</div><span class="muted small">${Math.min(g.i + 1, n)}/${n}</span></div>`}
+    ${g.series == null || g.prog && !e ? '' : `<div class="muted small gr-where">${g.prog ? esc(g.l.title) + ' · ' : ''}${g.level.title} · série ${g.series + 1}/${SERIES}</div>`}
+    ${e ? gramQuestion(g, e) : g.errors ? errorDone() : g.prog ? stepDone(`${g.results.filter(Boolean).length} av ${g.results.length} riktige.`) : gramSummary(g)}</div>`;
   if (e && g.level.id === 'hard' && g.checked == null) setTimeout(() => { const f = $('#answer'); if (f) f.focus(); }, 50);
 }
 function gramQuestion(g, e) {

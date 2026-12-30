@@ -18,7 +18,8 @@ const lpLearned = p => Object.values(p.stages).filter(v => v >= LEARNED).length;
 const lpTotal = p => p.order.length;
 const lpFinished = p => !p.batch.length && !p.queue.length && lpLearned(p) === lpTotal(p);
 const lpCurrent = p => p.betweenBatches ? null : p.queue[0] || null;
-const lpBatchCount = p => Math.ceil(lpTotal(p) / BATCH);
+// Programme : jusqu'à 10 mots en une seule série, pour ne pas finir par une série d'un mot.
+const lpBatchCount = p => p.key === 'program' ? Math.max(1, Math.ceil((lpTotal(p) - 10) / BATCH) + 1) : Math.ceil(lpTotal(p) / BATCH);
 const lpFraction = p => lpTotal(p) ? Object.values(p.stages).reduce((a, v) => a + Math.min(v, LEARNED), 0) / (lpTotal(p) * LEARNED) : 1;
 function lpAnswer(p, ok) {
   const id = lpCurrent(p); if (!id) return;
@@ -33,7 +34,7 @@ function lpAdvancePhase(p) {
 }
 function lpStartNextBatch(p) {
   const remaining = p.order.filter(id => (p.stages[id] || 0) < LEARNED);
-  p.batch = remaining.slice(0, BATCH);
+  p.batch = remaining.slice(0, p.key === 'program' && remaining.length <= 10 ? 10 : BATCH);
   if (!p.batch.length) { p.queue = []; p.betweenBatches = false; return; }
   p.batchNumber++;
   const minStage = Math.min(...p.batch.map(id => p.stages[id] || 0));
@@ -51,9 +52,9 @@ function lpPrune(p, existing) {
 
 // ───────── Mots concernés et enregistrement
 function learnLookup(key) {
-  const decks = key === 'all' ? S.decks : S.decks.filter(d => d.id === key);
-  const out = {};
-  for (const d of decks) for (const c of d.cards) out[c.id] = { deck: d, card: c };
+  const decks = key === 'all' || key === 'program' ? S.decks : S.decks.filter(d => d.id === key);
+  const out = {}, only = key === 'program' && new Set(((program() || {}).today || {}).learn);
+  for (const d of decks) for (const c of d.cards) if (!only || only.has(c.id)) out[c.id] = { deck: d, card: c };
   return out;
 }
 const learnTitle = key => key === 'all' ? 'Toutes les listes' : ((d => d ? d.name : '')(S.decks.find(d => d.id === key)));
@@ -69,83 +70,13 @@ function clearLearn(key) {
   OUT.push({ kind: 'learn', id: key, del: true });
   saveOut(); flushSoon();
 }
-/** La série en cours la plus récemment travaillée (une seule). */
-function lastLearn() {
-  const list = Object.values(S.learn || {}).filter(p => !lpFinished(p) && (p.key === 'all' || S.decks.some(d => d.id === p.key)));
-  return list.sort((a, b) => new Date(b.updated) - new Date(a.updated))[0] || null;
-}
 function learnStatus(key) {
   const p = (S.learn || {})[key];
   return p && !lpFinished(p) ? `En cours : ${lpLearned(p)}/${lpTotal(p)} mots acquis` : null;
 }
 
-// ───────── Tuiles
-// L'activité à reprendre : la dernière commencée et pas finie, quelle qu'elle soit. « Apprendre » est partagé avec le Mac ;
-// les séances, les jeux et la grammaire interrompus sont gardés sur cet appareil, un de chaque sorte.
-let PAUSED = {};
-try { PAUSED = JSON.parse(localStorage.getItem('nm.paused') || '{}'); } catch (e) { /* illisible : on repart de rien */ }
-function setPaused(kind, x) {
-  if (!x && !PAUSED[kind]) return;
-  if (x) PAUSED[kind] = { ...x, at: new Date().toISOString(), day: dayKey() }; else delete PAUSED[kind];
-  try { localStorage.setItem('nm.paused', JSON.stringify(PAUSED, (k, v) => v instanceof Set ? { $set: [...v] } : v)); } catch (e) { /* mémoire pleine */ }
-}
-/** Une copie de ce qui était gardé ; reprise un autre jour, l'activité compte aussi pour ce jour-là. */
-function getPaused(kind) {
-  const x = JSON.parse(JSON.stringify(PAUSED[kind], (k, v) => v instanceof Set ? { $set: [...v] } : v), (k, v) => v && v.$set ? new Set(v.$set) : v);
-  if (x.day !== dayKey()) x.a.counted = false;
-  return x;
-}
-function keepSession() {
-  const s = session, n = s.grades.length; if (!n) return;
-  setPaused('session', n < s.queue.length && { a: s, n, total: s.queue.length });
-}
-function keepGram() {
-  const g = gram, n = g.results.length; if (!n) return;
-  setPaused('gram', n < g.queue.length && { a: { ...g, l: g.l.id, level: g.level.id, queue: g.queue.map(e => e.id) }, n, total: g.queue.length });
-}
-function keepGame() {
-  const g = game; if (g.empty) return;
-  let n, total, begun;
-  if (g.kind === 'crossword') { n = g.done.size; total = g.x.entries.length; begun = Object.keys(g.fill).length; }
-  else {
-    const over = g.i < g.items.length && (g.kind === 'mystery' ? g.result : g.state === 'right' || g.state === 'shown');
-    n = g.i + (over ? 1 : 0); total = g.items.length;
-    begun = n || g.hints || g.tries || (g.kind === 'mystery' ? g.used.length > (GLEVELS[g.level].first ? 1 : 0) || g.left < GLEVELS[g.level].lives : g.kind === 'sentence' ? g.placed.length > 1 : g.placed.some(Boolean));
-  }
-  if (begun) setPaused('game', n < total && { a: g, n, total, deck: PREFS.gDeck || '' });
-}
-const RESUME = {
-  session() { session = getPaused('session').a; view = { name: 'session' }; },
-  gram() {
-    const a = getPaused('gram').a, l = lessonOf(a.l);
-    gram = { ...a, l, level: GRAM_LEVELS.find(v => v.id === a.level), queue: a.queue.map(id => l.items.find(e => e.id === id)) };
-    view = { name: 'gram' };
-  },
-  game() { const x = getPaused('game'); PREFS.gDeck = x.deck; savePrefs(); game = { ...x.a, panel: false }; view = { name: 'game', deck: x.deck }; },
-};
-function resume(kind) { stopVoice(); RESUME[kind](); render(); window.scrollTo(0, 0); }
-/** La dernière activité pas finie : { at, icon, name, sub, n, total, pct, go }, ou null. */
-function lastUnfinished() {
-  const list = [], p = lastLearn(), title = id => learnTitle(id || 'all');
-  if (p) list.push({ at: p.updated, icon: '🎓', name: 'Apprendre', sub: title(p.key), done: `${lpLearned(p)}/${lpTotal(p)} acquis`, pct: Math.round(lpFraction(p) * 100), go: `openLearn('${p.key}')` });
-  const ids = new Set(S.decks.flatMap(d => d.cards.map(c => c.id))), here = cards => cards.every(c => ids.has(c.id));
-  const add = (kind, unit, x) => { const { at, n, total } = PAUSED[kind]; list.push({ at, done: `${n}/${total} ${unit}`, pct: Math.round(100 * n / total), go: `resume('${kind}')`, ...x }); };
-  const s = PAUSED.session, g = PAUSED.gram, j = PAUSED.game;
-  if (s && here(s.a.queue.map(x => x.card))) { const m = MODES.find(m => m.id === s.a.mode); add('session', 'mots', { icon: m.icon, name: m.title, sub: title(s.a.deckId) }); }
-  const l = g && lessonOf(g.a.l);
-  if (l && g.a.queue.every(id => l.items.some(e => e.id === id))) add('gram', 'phrases', { icon: gramLook(l)[0], name: l.title, sub: `Grammaire, niveau ${GRAM_LEVELS.find(v => v.id === g.a.level).title.toLowerCase()}` });
-  if (j && here(j.a.kind === 'crossword' ? j.a.x.entries.map(e => e.w.card) : j.a.items.map(x => x.card)))
-    add('game', j.a.kind === 'crossword' || (j.a.kind === 'mystery' && !j.a.phrase) ? 'mots' : 'phrases', { icon: '🎲', name: GKINDS[j.a.kind].place, sub: `${j.a.phrase ? 'Phrase mystère' : GKINDS[j.a.kind].title} · ${j.deck ? title(j.deck) : 'Mots à réviser'}` });
-  return list.sort((a, b) => new Date(b.at) - new Date(a.at))[0] || null;
-}
-function resumeTile() {
-  const x = lastUnfinished(); if (!x) return '';
-  return `<button class="card resume" onclick="${x.go}">
-    <div class="row"><span class="play">▶</span><div class="grow"><div class="kick">À terminer</div><div class="name">${x.icon} ${esc(x.name)}</div>
-      <div class="muted small">${esc(x.sub)}</div></div>
-      <span class="pct">${x.pct} %<small>${x.done}</small></span></div>
-    <div class="track"><i style="width:${x.pct}%"></i></div></button>`;
-}
+// ───────── Tuile
+try { localStorage.removeItem('nm.paused'); } catch (e) { /* ancienne tuile « À terminer » */ }
 function learnTile(key) {
   const st = learnStatus(key);
   return `<button class="mode learn" onclick="openLearn('${key}')"><i>🎓</i>
@@ -159,7 +90,7 @@ function openLearn(key) {
   if (!ids.length) return toast('Aucun mot dans cette liste');
   let p = S.learn[key] && !lpFinished(S.learn[key]) ? JSON.parse(JSON.stringify(S.learn[key])) : null;
   if (p) lpPrune(p, new Set(ids));
-  if (!p || !lpTotal(p)) { p = lpNew(key, PREFS.dir, ids); saveLearn(p); }
+  if (!p || !lpTotal(p)) { p = lpNew(key, key === 'program' ? 'toTarget' : PREFS.dir, ids); saveLearn(p); }
   learn = { key, p, before: null, inARow: 0, reactions: 0, mood: null, excl: '', st: {} };
   view = { name: 'learn' };
   showLearnQuestion();
@@ -175,7 +106,7 @@ function showLearnQuestion() {
     if (p.phase === 0) {
       const ans = rev ? card.fr : card.no;
       let pool = [...new Set(Object.values(lookup).map(x => rev ? x.card.fr : x.card.no))];
-      if (pool.length < 4) pool = [...new Set(S.decks.flatMap(d => d.cards.map(c => rev ? c.fr : c.no)))];
+      if (pool.length < 8) pool = [...new Set(S.decks.flatMap(d => d.cards.map(c => rev ? c.fr : c.no)))];
       L.st.options = shuffle([...shuffle(pool.filter(x => x !== ans)).slice(0, 3), ans]);
     }
   } else L.q = null;
@@ -207,7 +138,7 @@ function learnCommit(ok, g, advance) {
   persistLearn();
   if (advance) learnNext(); else renderLearn();
 }
-function persistLearn() { if (lpFinished(learn.p)) clearLearn(learn.key); else saveLearn(learn.p); }
+function persistLearn() { if (lpFinished(learn.p)) { clearLearn(learn.key); if (learn.key === 'program') progLearnt(); } else saveLearn(learn.p); }
 function learnNext() { stopVoice(); showLearnQuestion(); }
 function learnPick(i) {
   const q = lq(), o = learn.st.options[i], ok = o === lAnswer(q);
@@ -233,17 +164,18 @@ function learnAmend() {
   persistLearn(); learnNext();
 }
 function learnNextBatch() { lpStartNextBatch(learn.p); saveLearn(learn.p); showLearnQuestion(); }
-function closeLearn() { const key = learn.key; stopVoice(); learn = null; go(key === 'all' ? { name: 'home' } : { name: 'deck', id: key }); sync(true); }
+function closeLearn() { if (learn.key === 'program') return leaveProgram(); const key = learn.key; stopVoice(); learn = null; go(key === 'all' ? { name: 'home' } : { name: 'deck', id: key }); sync(true); }
 
 function renderLearn() {
   const L = learn, p = L.p, q = L.q, pct = Math.round(lpFraction(p) * 100);
-  const head = `<div class="row"><button class="close" onclick="closeLearn()">✕</button>
+  const over = lpFinished(p) || (!q && !p.betweenBatches);
+  const head = L.key === 'program' ? progHead('closeLearn()', over ? 0 : lpFraction(p)) + (q ? `<div class="muted small learn-sub">Nouveaux mots · ${lpLearned(p)}/${lpTotal(p)} · ${PHASES[q.phase]}</div>` : '') : `<div class="row"><button class="close" onclick="closeLearn()">✕</button>
     <div class="track grow"><i style="width:${pct}%"></i></div>
     <span class="muted small">${lpLearned(p)}/${lpTotal(p)}</span></div>
     <div class="muted small learn-sub">Série ${p.batchNumber}/${lpBatchCount(p)}${q ? ' · ' + PHASES[p.phase === undefined ? 0 : q.phase] : ''}</div>`;
   let body;
-  if (lpFinished(p) || (!q && !p.betweenBatches)) {
-    body = `<div class="summary"><img src="${face('cool')}" alt=""><h1>Fantastisk! Hele lista!</h1>
+  if (over) {
+    body = L.key === 'program' ? stepDone() : `<div class="summary"><img src="${face('cool')}" alt=""><h1>Fantastisk! Hele lista!</h1>
       <p class="muted">Du fortjener et skikkelig vikinggilde.</p>
       <div class="actions"><button class="primary" onclick="closeLearn()">Terminer</button></div></div>`;
   } else if (p.betweenBatches) {
