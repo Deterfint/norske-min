@@ -189,7 +189,7 @@ function renderLearn() {
 }
 function learnCard(q, withAnswer) {
   // La phrase d'exemple n'est lue qu'une fois affichée (réponse retournée, ou écrite).
-  const p = lPrompt(q), ex = withAnswer || learn.st.result ? q.card.ex : '';
+  const p = lPrompt(q), ex = withAnswer || answered(learn.st) ? q.card.ex : '';
   let h = `<div class="card prompt"><div class="lang">${q.rev ? 'Norvégien' : 'Français'}</div>
     <div class="word">${esc(p)} ${q.rev ? speakBtn([p, ex]) : ''}</div>`;
   if (withAnswer) {
@@ -199,7 +199,7 @@ function learnCard(q, withAnswer) {
   return h + '</div>';
 }
 function learnFeedback(ok, q, note) {
-  const L = learn, spk = q.rev ? '' : ' ' + speakBtn([lAnswer(q), L.st.result ? q.card.ex : '']);
+  const L = learn, spk = q.rev ? '' : ' ' + speakBtn([lAnswer(q), q.card.ex]);
   return `<div class="bubble"><img src="${L.face}" alt=""><div class="txt"><b>${esc(L.excl)}</b>${note ? `<span class="note">${esc(note)}</span><br>` : ''}
     ${ok ? `« ${esc(lAnswer(q))} »${spk} – det er riktig.` : `Husk: « ${esc(lAnswer(q))} »${spk}. Ordet kommer igjen litt senere.`}</div></div>`;
 }
@@ -211,7 +211,7 @@ function learnBody(q) {
       const cls = st.chosen == null ? '' : o === ans ? 'good' : o === st.chosen ? 'bad' : '';
       return `<button class="opt ${cls}" ${st.chosen != null ? 'disabled' : ''} onclick="learnPick(${i})">${esc(o)}</button>`;
     }).join('');
-    return learnCard(q, false) + `<div class="options">${opts}</div>` + (st.chosen != null ? learnFeedback(st.chosen === ans, q) + cont : '');
+    return learnCard(q, false) + `<div class="options">${opts}</div>` + (st.chosen != null ? learnFeedback(st.chosen === ans, q) + exBox(q.card) + cont : '');
   }
   if (q.phase === 1) {
     if (!st.revealed) return learnCard(q, false) + `<div class="actions"><button class="primary" onclick="learnReveal()">Voir la réponse</button></div>`;
@@ -226,7 +226,7 @@ function learnBody(q) {
   if (!st.result) return h + `<div class="actions"><button class="secondary" onclick="learnCheck(true)">Je ne sais pas</button><button class="primary" onclick="learnCheck()">Vérifier</button></div>`;
   const ok = st.result !== 'wrong';
   h += learnFeedback(ok, q, NOTE[st.result]);
-  if (q.card.ex) h += `<div class="card prompt" style="padding:14px"><div class="ex" style="margin:0">${esc(q.card.ex)}</div>${q.card.exFr ? `<div class="exfr">${esc(q.card.exFr)}</div>` : ''}</div>`;
+  h += exBox(q.card);
   if (!ok && !st.giveUp) return h + `<div class="actions"><button class="secondary" onclick="learnAmend()">J'avais juste</button><button class="primary" onclick="learnNext()">Continuer</button></div>`;
   return h + cont;
 }

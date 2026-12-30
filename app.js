@@ -769,8 +769,10 @@ const TURTLE = '<svg class="spk-ic" viewBox="0 0 24 24" aria-hidden="true"><mask
 // text : un texte, ou plusieurs lus à la suite (le mot et sa phrase d'exemple).
 function speakBtn(text) { return `<button class="spk" aria-label="Écouter" onclick="event.stopPropagation();say(${esc(JSON.stringify(text))})">${SPK}</button>`; }
 // Un seul haut-parleur par carte : il lit le mot, puis la phrase d'exemple une fois qu'elle est affichée.
+const exBox = c => c.ex ? `<div class="card prompt" style="padding:14px"><div class="ex" style="margin:0">${esc(c.ex)}</div>${c.exFr ? `<div class="exfr">${esc(c.exFr)}</div>` : ''}</div>` : '';
+const answered = st => !!st && (st.chosen != null || !!st.result);
 function promptCard(it, withAnswer) {
-  const p = promptOf(it), pl = promptLang(it), ex = withAnswer ? it.card.ex : '';
+  const p = promptOf(it), pl = promptLang(it), ex = withAnswer || answered(session.state) ? it.card.ex : '';
   let h = `<div class="card prompt"><div class="lang">${session.prog ? esc((S.decks.find(d => d.id === it.deck) || {}).name) : pl === NO ? 'Norvégien' : 'Français'}</div>
     <div class="word">${esc(p)} ${pl === NO ? speakBtn([p, ex]) : ''}</div>`;
   if (withAnswer) {
@@ -795,7 +797,7 @@ function body(it) {
       const cls = st.chosen == null ? '' : o === ans ? 'good' : o === st.chosen ? 'bad' : '';
       return `<button class="opt ${cls}" ${st.chosen != null ? 'disabled' : ''} onclick="choose(${i})">${esc(o)}</button>`;
     }).join('');
-    return promptCard(it, false) + `<div class="options">${opts}</div>` + (st.chosen != null ? feedback(it, st.chosen === ans, ans) + cont() : '');
+    return promptCard(it, false) + `<div class="options">${opts}</div>` + (st.chosen != null ? feedback(it, st.chosen === ans, ans) + exBox(it.card) + cont() : '');
   }
   // Écrire / dictée
   const listening = s.mode === 'listening', expected = listening ? dictation(it) : answerOf(it), sentence = dictSentence(it);
@@ -809,7 +811,7 @@ function body(it) {
       onkeydown="if(event.key==='Enter'){event.preventDefault();submitTyped()}">`;
   if (!st.result) return h + `<div class="actions"><button class="secondary" onclick="submitTyped(true)">Je ne sais pas</button><button class="primary" onclick="submitTyped()">Vérifier</button></div>`;
   const ok = st.result !== 'wrong';
-  h += feedback(it, ok, expected, NOTE[st.result]);
+  h += feedback(it, ok, expected, NOTE[st.result]) + (sentence ? '' : exBox(it.card));
   if (!ok && !st.giveUp) h += `<div class="actions"><button class="secondary" onclick="amend()">J'avais juste</button><button class="primary" onclick="next()">Continuer</button></div>`;
   else h += cont();
   return h;
@@ -817,7 +819,7 @@ function body(it) {
 const cont = () => `<div class="actions"><button class="primary" onclick="next()">Continuer</button></div>`;
 function feedback(it, ok, expected, note) {
   const s = session;
-  const spk = s.mode !== 'listening' && answerLang(it) === NO ? ' ' + speakBtn(expected) : '';
+  const spk = s.mode !== 'listening' && answerLang(it) === NO ? ' ' + speakBtn([expected, it.card.ex]) : '';
   const lines = ok ? `« ${esc(expected)} »${spk} – det er riktig.`
     : `Husk: « ${esc(promptOf(it))} » → « ${esc(expected)} »${spk}.<br><span class="muted small">${s.retried.has(it.card.id) && s.queue.slice(s.i + 1).some(x => x.card.id === it.card.id) ? 'Dette ordet kommer igjen på slutten.' : 'Vi ser det igjen snart.'}</span>`;
   return `<div class="bubble"><img src="${s.face}" alt=""><div class="txt"><b>${esc(s.excl)}</b>${note ? `<span class="note">${esc(note)}</span><br>` : ''}${lines}</div></div>`;
