@@ -23,8 +23,24 @@ const md = s => esc(s).replace(/« /g, '«\u00a0').replace(/ ([»:;?!])/g, '\u00
 const ruleTitle = t => { const m = t.match(/^(\d+)\.\s*(.*)$/); return m ? [m[1], m[2]] : ['•', t]; };
 
 function gramDone(l, rule = null, level = null) {
-  const levels = level ? [level] : GRAM_LEVELS.map(x => x.id);
-  return l.items.filter(e => rule == null || e.r === rule).filter(e => levels.some(v => S.grammar[gramKey(e.id, v)]?.lastOK)).length;
+  return l.items.filter(e => (rule == null || e.r === rule) && (!level || e.v === level) && gramOK(e)).length;
+}
+// Chaque phrase appartient à un niveau (v) et à une des trois séries (n) de sa règle.
+const SERIES = 3;
+const gramOK = e => !!S.grammar[gramKey(e.id, e.v)]?.lastOK;
+function gramSeries(l, rule, level, n) {
+  const pool = l.items.filter(e => e.v === level && e.n === n);
+  if (rule != null) return pool.filter(e => e.r === rule);
+  const each = l.parts.length < 5 ? 3 : 2;   // tout le chapitre : quelques phrases par règle
+  return l.parts.flatMap((_, i) => pool.filter(e => e.r === i).slice(0, each));
+}
+// La première série pas encore réussie ; si elles le sont toutes, la plus ancienne.
+function nextSeries(l, rule, level) {
+  const all = [...Array(SERIES).keys()].map(n => gramSeries(l, rule, level, n));
+  const open = all.findIndex(q => !q.every(gramOK));
+  if (open >= 0) return open;
+  const last = all.map(q => Math.max(...q.map(e => Date.parse(S.grammar[gramKey(e.id, e.v)].last) || 0)));
+  return last.indexOf(Math.min(...last));
 }
 // Le chapitre vu comme une liste, pour les sons hors ligne (mêmes sons que sur le Mac).
 function gramVoices(l) {
@@ -64,13 +80,15 @@ function grammarView() {
 function lessonView(l) {
   const [icon, c, c2] = gramLook(l), done = gramDone(l), n = l.items.length, lv = gramLevel();
   const rules = l.parts.map((p, i) => {
-    const [num, title] = ruleTitle(p.title), all = l.items.filter(e => e.r === i).length, ok = gramDone(l, i);
+    const [num, title] = ruleTitle(p.title), all = l.items.filter(e => e.r === i && e.v === lv.id).length, ok = gramDone(l, i, lv.id);
     return `<section class="card gr-rule" style="--k:${ruleColor(i)}">
       <div class="row gr-title"><span class="gr-num">${num}</span><h3 class="grow">${esc(title)}</h3><span class="muted small">${ok === all ? '⭐️' : ''} ${ok}/${all}</span></div>
       ${p.text.split(/\n\s*\n/).map(t => `<p>${md(t).replace(/\n/g, '<br>')}</p>`).join('')}
       ${p.pattern.length ? `<div class="gr-pattern">${p.pattern.map(b => `<span class="${/verbe/i.test(b) ? 'v' : ''}">${esc(b)}</span>`).join('<em>→</em>')}</div>` : ''}
       <div class="gr-ex">${p.ex.map(([no, fr]) => `<div class="row">${speakBtn(bare(no))}<div class="grow"><div class="no">${md(no)}</div><div class="muted small">${esc(fr)}</div></div></div>`).join('')}</div>
-      <button class="gr-go" onclick="startGram('${l.id}',${i})">S'entraîner sur cette règle</button></section>`;
+      <div class="gr-series"><span class="muted small">Séries</span>${[...Array(SERIES).keys()].map(n => { const ok = gramSeries(l, i, lv.id, n).every(gramOK);
+        return `<button class="${ok ? 'on' : ''}" onclick="startGram('${l.id}',${i},${n})" aria-label="Série ${n + 1}${ok ? ', réussie' : ''}">${ok ? '✓' : n + 1}</button>`; }).join('')}
+      <button class="gr-go" onclick="startGram('${l.id}',${i})">S'entraîner</button></div></section>`;
   }).join('');
   return `
     <div class="topbar"><button class="back" onclick="go({name:'grammar'})">‹ Grammaire</button></div>
@@ -78,7 +96,7 @@ function lessonView(l) {
       <div class="grow"><h1>${esc(l.title)}</h1><p>${esc(l.sub)}</p>
       <div class="row"><div class="track grow"><i style="width:${100 * done / n}%"></i></div><span class="small">${done}/${n}</span></div></div></div>
     <div class="gr-levels">${GRAM_LEVELS.map(v => `<button class="${v === lv ? 'on' : ''}" style="--k:${v.color}" onclick="PREFS.gramLevel='${v.id}';savePrefs();render()">
-      <b>${v.title}</b><span>${v.sub}</span><small>${gramDone(l, null, v.id)}/${n}</small></button>`).join('')}</div>
+      <b>${v.title}</b><span>${v.sub}</span><small>${gramDone(l, null, v.id)}/${n / 3}</small></button>`).join('')}</div>
     <button class="big-btn" onclick="startGram('${l.id}',null)">S'entraîner sur tout le chapitre</button>
     ${rules}
     <h2>Sons hors ligne</h2>
@@ -90,13 +108,6 @@ let gram = null;
 const sentenceWith = (e, words) => [e.b, words.join(' '), e.a].filter(Boolean).join(' ').replace(/ ([,?.!])/g, '$1');
 const up = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// D'abord les phrases jamais vues, puis les ratées, puis les moins réussies.
-function gramPick(l, rule, level, count) {
-  const seen = new Set();
-  const pool = l.items.filter(e => rule == null || e.r === rule).filter(e => level === 'medium' || (!seen.has(e.s) && seen.add(e.s)));
-  const rank = e => { const s = S.grammar[gramKey(e.id, level)]; return !s ? 0 : !s.lastOK ? 1 : 2 + s.correct / Math.max(s.seen, 1); };
-  return shuffle(shuffle(pool).sort((a, b) => rank(a) - rank(b)).slice(0, count));
-}
 const permutations = a => a.length < 2 ? [a] : a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
 // Phrases fausses du niveau facile : mauvais ordre, mauvais mot ou verbe déplacé.
 function wrongSentences(e) {
@@ -107,18 +118,21 @@ function wrongSentences(e) {
     if (!e.b && words[0] !== e.w[0]) s = up(s).replace(' ' + e.w[0], () => ' ' + e.w[0].toLowerCase());
     keep(s);
   };
-  if (e.w.length > 1) { permutations(e.w).forEach(add); for (const d of e.d) e.w.forEach((_, i) => add(e.w.map((w, j) => j === i ? d : w))); }
-  else e.d.forEach(d => add([d]));
-  if (out.size < 2) {
+  // Avec des mots pièges, chacun remplace tout le trou ; sinon, on mélange l'ordre.
+  if (e.d.length) e.d.forEach(d => add([d])); else permutations(e.w).forEach(add);
+  if (out.size < 2 && !e.d.length) {
     const punct = /[.!?]$/.test(e.a) ? e.a.slice(-1) : '', core = punct ? e.a.slice(0, -1) : e.a;
-    keep([e.b, core, e.w.join(' ')].filter(Boolean).join(' ') + punct);
+    const gap = e.w.join(' '), moved = (...p) => keep(up(p.filter(Boolean).join(' ') + punct));
+    if (!e.b) moved(core, gap[0].toLowerCase() + gap.slice(1));
+    else if (core) moved(e.b, core, gap);
+    else { const b = e.b.split(' '), x = b.pop(); moved(b.join(' '), gap, b.length ? x : x.toLowerCase()); }   // le trou passe devant le dernier mot
   }
   return [...out];
 }
 
-function startGram(id, rule) {
-  const l = lessonOf(id), level = gramLevel();
-  gram = { l, rule, level, queue: gramPick(l, rule, level.id, rule == null ? 12 : 8), i: 0, results: [], retried: new Set() };
+function startGram(id, rule, series, lv) {
+  const l = lessonOf(id), level = GRAM_LEVELS.find(v => v.id === lv) || gramLevel(), n = series ?? nextSeries(l, rule, level.id);
+  gram = { l, rule, level, series: n, queue: shuffle(gramSeries(l, rule, level.id, n)), i: 0, results: [], retried: new Set() };
   view = { name: 'gram' }; prepareGram(); render(); window.scrollTo(0, 0);
 }
 const gramItem = () => gram.queue[gram.i];
@@ -180,6 +194,7 @@ function renderGram() {
   const bar = Array.from({ length: n }, (_, i) => `<i style="${i < g.results.length ? `background:var(--${g.results[i] ? 'green' : 'red'})` : ''}"></i>`).join('');
   $('#app').innerHTML = `<div class="session gr-session" style="--k:${g.level.color}">
     <div class="row"><button class="close" onclick="closeGram()" aria-label="Fermer">✕</button><div class="bar">${bar}</div><span class="muted small">${Math.min(g.i + 1, n)}/${n}</span></div>
+    ${g.series == null ? '' : `<div class="muted small gr-where">${g.level.title} · série ${g.series + 1}/${SERIES}</div>`}
     ${e ? gramQuestion(g, e) : gramSummary(g)}</div>`;
   if (e && g.level.id === 'hard' && g.checked == null) setTimeout(() => { const f = $('#answer'); if (f) f.focus(); }, 50);
 }
@@ -220,9 +235,10 @@ function gramFeedback(g, e) {
 }
 function gramSummary(g) {
   const n = g.results.length, ok = g.results.filter(Boolean).length, rate = n ? Math.round(100 * ok / n) : 0;
+  const next = ((g.series ?? -1) + 1) % SERIES;
   const [mood, title] = rate >= 80 ? ['cool', 'Fantastisk! En ekte vikinghøvding!'] : rate >= 50 ? ['happy', 'Bra jobba!'] : ['sad', 'Skal vi øve litt til?'];
   return `<div class="summary"><img src="${face(mood)}" alt=""><h1>${title}</h1>
-    <p>${ok} av ${n} riktige (${rate} %).${rate >= 80 && g.level.id !== 'hard' ? '<br><b>Klar for neste nivå? 💪</b>' : ''}</p>
-    <p class="muted small">${gramDone(g.l, null, g.level.id)}/${g.l.items.length} phrases réussies au niveau ${g.level.title.toLowerCase()}.</p>
-    <div class="actions"><button class="secondary" onclick="closeGram()">Terminer</button><button class="primary" onclick="startGram('${g.l.id}',${g.rule})">Nouvelle série</button></div></div>`;
+    <p>${ok} av ${n} riktige (${rate} %).${rate >= 80 && g.level.id !== 'hard' && !next ? '<br><b>Klar for neste nivå? 💪</b>' : ''}</p>
+    <p class="muted small">${gramDone(g.l, null, g.level.id)}/${g.l.items.length / 3} phrases réussies au niveau ${g.level.title.toLowerCase()}.</p>
+    <div class="actions"><button class="secondary" onclick="closeGram()">Terminer</button><button class="primary" onclick="startGram('${g.l.id}',${g.rule},${next},'${g.level.id}')">${next ? `Nouvelle série (${next + 1}/${SERIES})` : 'Revoir la série 1'}</button></div></div>`;
 }
