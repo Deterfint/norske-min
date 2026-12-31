@@ -1,7 +1,9 @@
 // Garde l'app utilisable hors ligne : réseau d'abord, copie locale si pas de connexion.
-const CACHE = 'norske-min-v28';
-const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'program.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
-  'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png', 'img/jeu-foss.png',
+const CACHE = 'norske-min-v29';
+const SHELL = ['./', 'index.html', 'app.js', 'learn.js', 'games.js', 'games-data.js', 'grammar.js', 'grammar-data.js', 'program.js', 'badges.js', 'style.css', 'config.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png',
+  'img/jeu-maison.png', 'img/jeu-bateau.png', 'img/jeu-pierre.png', 'img/jeu-foss.png', 'img/leif-saute.png',
+  // Boucliers des badges (Ravnen n'a qu'un niveau, en or).
+  ...['ild', 'sol', 'ravn', 'roer', 'skatt', 'bue', 'kompass', 'skip', 'rune', 'smed', 'horn', 'hjelm'].flatMap(k => (k === 'ravn' ? [0, 3] : [0, 1, 2, 3]).map(l => `img/badge-${k}-${l}.webp`)),
   // Un compagnon par jour : tous prêts, même hors ligne.
   ...['leif', 'astrid', 'bjorn', 'sigrid'].flatMap(n => ['amoureux', 'choque', 'cool', 'coquin', 'dort', 'gourmand', 'neutre', 'pleure', 'reflechit', 'rire', 'surpris'].map(e => `img/${n}-${e}.png`))];
 self.addEventListener('install', e => {

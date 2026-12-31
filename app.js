@@ -408,15 +408,17 @@ function render() {
   if (view.name === 'learn' && learn) return renderLearn();
   if (view.name === 'game' && game) return renderGame();
   if (view.name === 'gram' && gram) return renderGram();
-  if (view.name === 'program') return app.innerHTML = programView();
+  if (view.name === 'program') return app.innerHTML = programView(), badgeParty();
   if (view.name === 'draft' && goals) return app.innerHTML = draftView();
   if (view.name === 'test' && test) return app.innerHTML = testView();
   if (view.name === 'grammar') return app.innerHTML = grammarView();
-  if (view.name === 'lesson') { const l = lessonOf(view.id); if (l) return app.innerHTML = lessonView(l), afterDeck(gramVoices(l)); }
-  if (view.name === 'vocab') return app.innerHTML = vocabView();
-  if (view.name === 'games') return app.innerHTML = gamesView();
-  if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d); }
+  if (view.name === 'lesson') { const l = lessonOf(view.id); if (l) return app.innerHTML = lessonView(l), afterDeck(gramVoices(l)), badgeParty(); }
+  if (view.name === 'vocab') return app.innerHTML = vocabView(), badgeParty();
+  if (view.name === 'games') return app.innerHTML = gamesView(), badgeParty();
+  if (view.name === 'deck') { const d = S.decks.find(d => d.id === view.id); if (d) return app.innerHTML = deckView(d), afterDeck(d), badgeParty(); }
+  if (view.name === 'badges') return app.innerHTML = badgesView();
   app.innerHTML = homeView();
+  badgeParty();
 }
 
 function setupView() {
@@ -506,6 +508,7 @@ function homeView() {
     </div>
     ${programTile()}
     ${carteTile(due)}
+    ${badgeTile()}
     <div class="foot">${syncing ? 'Synchronisation…' : esc(syncMsg) || (S.synced ? 'Synchronisé ' + new Date(S.synced).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' }) : '')}
       ${waiting ? `<br>${waiting} réponse(s) en attente d'envoi` : ''}
       <br><button onclick="sync()">Synchroniser</button></div>`;
@@ -775,7 +778,7 @@ function react(g, second) {
   else { session.mood = g === 4 ? 'love' : 'happy'; session.excl = pick(LINES.happy); }
   session.face = face(session.mood);
 }
-function next() { stopVoice(); session.i++; prepare(); renderSession(); window.scrollTo(0, 0); }
+function next() { stopVoice(); session.i++; if (!item()) badgeSession(session); prepare(); renderSession(); window.scrollTo(0, 0); }
 function closeSession() {
   if (session.prog) { if (!session.errors) return leaveProgram(); errorSteps = []; stopVoice(); session = null; go({ name: 'program' }); return sync(true); }
   const id = session.deckId; stopVoice(); session = null; go(id ? { name: 'deck', id } : { name: 'vocab' }); sync(true); }
